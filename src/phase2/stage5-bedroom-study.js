@@ -142,7 +142,7 @@ export function createStage5BedroomsStudy({
  }
  // Existing styled beds already include a realistic frame, bedding and
  // pillows; decorate those rather than making competing second beds.
- for(const bed of all){
+ for(const bed of bedSystem.phase16?[]:all){
   if(!bed.visible||!bed.userData?.sourceGuid||!bed.userData?.footprint_m)continue;
   const [x,z]=global(bed.position.x,bed.position.z);
   const id=Object.keys(ROOMS).find(k=>k!=='F-READING'&&
@@ -209,7 +209,7 @@ export function createStage5BedroomsStudy({
    return len(a)-len(b);
   });
  };
- for(const id of STAGE5_SPEC.planBedrooms){
+ for(const id of bedSystem.phase16?[]:STAGE5_SPEC.planBedrooms){
   const level=ROOMS[id];if(!level)continue;
   let chosen=null;
   for(const record of wallCandidates(id)){
@@ -332,7 +332,14 @@ export function createStage5BedroomsStudy({
   for(const o of lights)
    o.light.intensity=furnitureVisible&&lightsOn&&layers[o.type]&&
     (walk||level==='all'||o.level===level)?(night?2:.45):0;
+  bedSystem.update?.({floor:level,walking:walk,furnitureVisible,night,enabled:lightsOn,lightLayers:layers});
   return status();
+ }
+ if(bedSystem.phase16){
+  for(const {r,lamps,wardrobes} of bedSystem.rooms.values()){
+   finishedBeds++;headboardLights++;bedsideShelves+=lamps.length;wallArt++;bedRugs++;
+   wardrobeRooms+=Number(wardrobes>0);wardrobeFaces+=wardrobes;roomResults[r.id]=1+wardrobes;
+  }
  }
  function status(){
   return {
@@ -351,7 +358,7 @@ export function createStage5BedroomsStudy({
    addedPartitionWalls:0,addedDoors:0,
    bedroomRoomPolygonsCertified:false,finalDesignApproved:false,
    roomsEnhanced:{...roomResults},skipped:{...skips},
-   sourcePlanBedroomCount:4,maidProvisionalUntouched:true
+   sourcePlanBedroomCount:4,maidProvisionalUntouched:!bedSystem.phase16
   };
  }
  function dispose(){

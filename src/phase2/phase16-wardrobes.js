@@ -6,6 +6,7 @@ import {block,finish,group,spindle} from './phase16-assets.js';
 export const runs=[
   ['F-MASTER',117.23,-13.37,2.73,.50,0,true],
   ['F-MASTER',117.36,-9.72,2.46,.51,Math.PI,true],
+  ['F-MASTER',116.10,-12.50,1.19,.59,Math.PI/2,true],
   ['G-BEDROOM',114.70,-9.74,1.64,.53,Math.PI,false],
   ['F-BEDROOM-2',111.13,-11.51,1.35,.40,Math.PI,false],
   ['F-BEDROOM-3',111.94,-.49,2.03,.48,-Math.PI/2,false],

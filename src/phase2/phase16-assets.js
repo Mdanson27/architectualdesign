@@ -22,7 +22,7 @@ export const finish={
   linen:mat('natural linen',0xe7dbc9,.96,0,true), white:mat('ivory cotton',0xf6ecdf,.98,0,true),
   taupe:mat('mushroom upholstery',0xb9a593,.94,0,true), weave:mat('oatmeal loop pile',0xcaba9f,1,0,true),
   throw:mat('cocoa throw',0x785343,.98,0,true), wood:mat('smoked oak',0x75523a),
-  oak:mat('honey oak',0xae8056), stone:mat('limestone relief',0xd2c0a8),
+  oak:mat('honey oak',0xae8056), stone:mat('honed limestone',0xc3ad93), relief:mat('carved limestone',0xb39e86),
   brass:mat('champagne brass',0xa77b45,.35,.67), bronze:mat('dark bronze',0x564437,.44,.5),
   mirror:mat('satin mirror',0xbdc4c0,.18,.48), porcelain:mat('porcelain',0xe4ded4,.37)
 };
@@ -66,14 +66,14 @@ function cushion(g,name,m,x,y,z,w,h,d,high){
   const o=mesh(g,name,geo,m,x,y,z);o.scale.set(w/2,h/2,d/2);return o;
 }
 function relief(g,w,z,high){
-  const cols=8,rows=2,tile=w/cols;
+  const cols=10,rows=3,tile=w/cols;
   block(g,'limestone frieze backing',finish.stone,0,1.89,z,w,tile*rows,.032);
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
     const geo=cached('semidisc'+high,()=>{
       const shape=new T.Shape();shape.absarc(0,0,1,-Math.PI/2,Math.PI/2,false);shape.closePath();
-      return new T.ExtrudeGeometry(shape,{depth:.065,bevelEnabled:true,bevelSize:.022,bevelThickness:.022,bevelSegments:1,curveSegments:high?12:7});
+      return new T.ExtrudeGeometry(shape,{depth:.135,bevelEnabled:true,bevelSize:.022,bevelThickness:.022,bevelSegments:1,curveSegments:high?12:7});
     });
-    const o=mesh(g,'carved semicircular relief',geo,finish.stone,(i+.5-cols/2)*tile,1.89+(j-.5)*tile,z+.024);
+    const o=mesh(g,'carved semicircular relief',geo,finish.relief,(i+.5-cols/2)*tile,1.89+(j-1)*tile,z+.024);
     o.scale.setScalar(tile*.46);o.rotation.z=(i+2*j)%4*Math.PI/2;
   }
 }
@@ -104,8 +104,8 @@ export function makeBed(room,{high=true}={}){
     (u,v)=>cloth(u,start+v*(end-start),0));
   surface(g,'folded cocoa runner',finish.throw,high?48:30,12,
     (u,v)=>cloth(u,l*(.17+v*.18),.015+.009*Math.exp(-Math.pow((v-.10)*10,2))));
-  const wallWidth=room.id==='F-MASTER'?2.08:room.id==='G-BEDROOM'?1.60:room.id==='F-BEDROOM-3'?2.14:Math.max(w+.35,1.7);
-  const wallZ=back-.107;
+  const wallWidth=room.id==='F-MASTER'?2.08:room.id==='G-BEDROOM'?1.60:room.id==='F-BEDROOM-3'?1.67:Math.max(w+.35,1.7);
+  const wallZ=back-(room.id==='F-BEDROOM-3'?.062:.107);
   block(g,'oak slat backing',finish.wood,0,.82,wallZ,wallWidth,.95,.025);
   // One instanced draw per bed for the continuous vertical slats.
   const n=Math.floor(wallWidth/.043),slats=new T.InstancedMesh(cached('slat',()=>new T.BoxGeometry(.022,.95,.027)),finish.oak,n);

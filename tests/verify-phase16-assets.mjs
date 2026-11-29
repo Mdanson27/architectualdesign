@@ -21,7 +21,7 @@ for(const r of BEDROOMS){
     assert(new Box3().setFromObject(throwMesh).max.y>new Box3().setFromObject(duvet).max.y);
     assert.equal(bed.children.filter(o=>o.name==='plump cotton pillow').length,r.width<1.2?1:2);
     assert.equal(bed.children.filter(o=>o.name==='split padded headboard').length,r.width<1.2?1:2);
-    assert.equal(bed.children.filter(o=>o.name==='carved semicircular relief').length,16);
+    assert.equal(bed.children.filter(o=>o.name==='carved semicircular relief').length,30);
     for(const side of r.sides)bedside(bed,side,0,glow('reading'),high,true,2.77);
     const bounds=new Box3().setFromObject(bed);
     assert([...bounds.min,...bounds.max].every(Number.isFinite));

@@ -86,10 +86,12 @@ const nearDoor=(x,z,level,doors,origin)=>{
 
 export function createStage2SurfaceSystem({
  scene,origin={x:0,z:0},records=[],floorSampler,ceilingSampler,
- textureMaps={},doors=[]
+ textureMaps={},doors=[],bedroomPlans=[]
 }={}){
  if(!scene||typeof floorSampler!=='function'||typeof ceilingSampler!=='function')
   throw Error('Stage 2 requires a scene, IFC floor sampler and IFC ceiling sampler');
+ const plans=new Map(bedroomPlans.map(r=>[r.id,r.outline]));
+ const outline=id=>plans.get(id)??STAGE1_PLAN_SKETCHES[id].vertices;
  const root=new THREE.Group();
  root.name='STAGE2_ROOM_SURFACE_COMPARISONS_NOT_IFC_CONSTRUCTION';
  scene.add(root);
@@ -112,7 +114,7 @@ export function createStage2SurfaceSystem({
   const x=(r.box.min.x+r.box.max.x)/2+(origin.x||0);
   const z=(r.box.min.z+r.box.max.z)/2+(origin.z||0);
   const matches=STAGE2_FINISH_ROOMS.filter(room=>
-   room.level===r.layer.level&&insidePolygon([x,z],STAGE1_PLAN_SKETCHES[room.id].vertices));
+   room.level===r.layer.level&&insidePolygon([x,z],outline(room.id)));
   if(matches.length===1)wallOwners.set(r,matches[0].id);
  }
  function restoreWalls(){
@@ -175,7 +177,7 @@ export function createStage2SurfaceSystem({
   if(spec.floor==='source')return;
   const mapName={porcelain:'marble',ash:'ash',caramel:'caramel'}[spec.floor];
   const map=textureMaps[mapName];if(!map)throw Error('Stage 2 missing tile material '+mapName);
-  const shape=STAGE1_PLAN_SKETCHES[room.id].vertices,b=polygonBounds(shape);
+  const shape=outline(room.id),b=polygonBounds(shape);
   const built=buildClippedFloor({polygon:shape,origin,step:STEP,sample:floorSampler,datum:DATUM[room.level],uvScale:spec.floor==='porcelain'?.55:1.1});
   stats.floorCoverage={polygonArea:round(built.polygonArea),supportedArea:round(built.supportedArea),unverifiedArea:round(built.skippedArea),cutFragments:built.cutFragments};
   if(!built.cells){built.geometry.dispose();return;}
@@ -186,7 +188,7 @@ export function createStage2SurfaceSystem({
  }
  function addSkirting(room,spec,group,stats){
   if(!spec.skirting)return;
-  const shape=STAGE1_PLAN_SKETCHES[room.id].vertices,datum=DATUM[room.level];
+  const shape=outline(room.id),datum=DATUM[room.level];
   const walls=roomWallCandidates(room);
   if(!walls.length)return; // No source wall = no invented skirting.
   const mat=new THREE.MeshStandardMaterial({
@@ -225,7 +227,7 @@ export function createStage2SurfaceSystem({
  }
  function addCeiling(room,spec,group,stats){
   if(spec.ceiling==='source')return;
-  const shape=STAGE1_PLAN_SKETCHES[room.id].vertices,b=polygonBounds(shape);
+  const shape=outline(room.id),b=polygonBounds(shape);
   const datum=DATUM[room.level],panels=[],step=.85;
   for(let x=b.minX+step/2;x<b.maxX-step/2;x+=step){
    for(let z=b.minZ+step/2;z<b.maxZ-step/2;z+=step){
@@ -271,7 +273,7 @@ export function createStage2SurfaceSystem({
  function addThresholds(room,spec,group,stats){
   if(spec.floor==='source'||!doors.length)return;
   const datum=DATUM[room.level];
-  const shape=STAGE1_PLAN_SKETCHES[room.id].vertices,b=polygonBounds(shape);
+  const shape=outline(room.id),b=polygonBounds(shape);
   const mat=new THREE.MeshStandardMaterial({
    color:color(spec.palette,'accent'),metalness:.28,roughness:.53
   });
@@ -328,7 +330,9 @@ export function createStage2SurfaceSystem({
  }
  function applyProposal(){
   for(const room of STAGE2_FINISH_ROOMS)
-   selections.set(room.id,validate(PROPOSALS[room.id]));
+   selections.set(room.id,validate(plans.has(room.id)?{
+    floor:'ash',wall:'textured',ceiling:'flat',palette:'taupe',skirting:true
+   }:PROPOSALS[room.id]));
   return rebuild();
  }
  function restoreAll(){
