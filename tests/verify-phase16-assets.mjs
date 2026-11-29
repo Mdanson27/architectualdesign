@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Box3,Group} from 'three';
+import {Box3,Group,Mesh,Scene,Vector3} from 'three';
+import {createBedroomInstallation} from '../src/phase2/phase16-bedrooms.js';
 import {BEDROOMS} from '../src/phase2/phase16-plan.js';
 import {makeBed,bedside,glow,ottoman,lounge} from '../src/phase2/phase16-assets.js';
 import {wardrobe} from '../src/phase2/phase16-wardrobes.js';
@@ -35,3 +36,25 @@ for(const name of ['shoe on sliding rack','glass cabinet front','closed bulk sto
 assert(ottoman(new Group()).getObjectByName('round bolster'));
 assert(lounge(new Group(),true).getObjectByName('sculpted wraparound seat'));
 console.log('Five IFC-linked beds, two geometry variants, upholstery, wardrobe fittings and seating passed.');
+
+// The sitting room shares a wall with the ground bedroom. It must keep
+// its Phase 15 lighting when the viewer walks out of the bedroom.
+const scene=new Scene();
+const records=BEDROOMS.map(room=>{
+  const mesh=new Mesh();mesh.userData.ifc={guid:room.guid,name:'FU - 010'};
+  return {mesh,layer:{level:room.level},box:new Box3(new Vector3(),new Vector3(1,1,1))};
+});
+const installation=createBedroomInstallation({scene,records,origin:new Vector3(),high:false,
+  floorSampler:(_x,_z,y)=>({y}),ceilingSampler:(_x,_z,y)=>({y:y+2.8})});
+const active=()=>scene.children.filter(o=>o.isPointLight&&o.visible).length;
+installation.update({floor:'ground',night:true});
+installation.focus(new Vector3(116.8,1.5,-11.8));
+assert.equal(active(),2);
+installation.focus(new Vector3(116.8,1.5,-7.1));
+assert.equal(active(),0);
+installation.focus(new Vector3(116.8,4.8,-11.8));
+assert.equal(active(),0);
+installation.update({floor:'first'});
+installation.focus(new Vector3(117.3,4.8,-12.1));
+assert.equal(active(),3);
+console.log('Ground bedroom, master dressing area and sitting-room light isolation passed.');

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {measurePhase15Reflection} from './phase15-styling.js';
 import {BEDROOMS} from './phase16-plan.js';
+import {insidePolygon} from './stage1-plan-crosswalk.js';
 import {makeBed,bedside,ottoman,lounge,curtain,glow,finish,block,group,spindle} from './phase16-assets.js';
 import {runs,wardrobe} from './phase16-wardrobes.js';
 
@@ -137,9 +138,15 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
   }
   function focus(position){
     let closest=null,best=Infinity;
+    const x=position.x+origin.x,z=position.z+origin.z;
     for(const room of rooms.values()){
       if(!room.zone.visible||!root.visible)continue;
       const b=room.bed.position;
+      // Local point lights must not illuminate the sitting room through the
+      // shared wall when the visitor leaves a bedroom. Cabinet LEDs retain
+      // their material illumination independently of this light pool.
+      const inDressing=room===suite&&x>=115.78&&x<=118.60&&z>=-13.64&&z<=-9.45;
+      if(position.y<b.y||position.y>b.y+3.3||(!inDressing&&!insidePolygon([x,z],room.r.outline)))continue;
       const distance=(b.x-position.x)**2+(b.z-position.z)**2+3*(b.y+1.5-position.y)**2;
       if(distance<best){best=distance;closest=room;}
     }
