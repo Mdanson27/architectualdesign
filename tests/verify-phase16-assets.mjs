@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Box3,Group} from 'three';
+import {BEDROOMS} from '../src/phase2/phase16-plan.js';
+import {makeBed,bedside,glow,ottoman,lounge} from '../src/phase2/phase16-assets.js';
+import {wardrobe} from '../src/phase2/phase16-wardrobes.js';
+
+const catalog=JSON.parse(readFileSync('public/ifc/house/source-elements.json'));
+assert.equal(new Set(BEDROOMS.map(r=>r.guid)).size,5);
+for(const r of BEDROOMS){
+  assert.equal(catalog[r.guid]?.name,'FU - 010');
+  assert.match(catalog[r.entrance]?.name,/^DOO -/);
+  const geometry=[];
+  for(const high of [false,true]){
+    const bed=makeBed(r,{high});
+    const duvet=bed.getObjectByName('draped ivory duvet');
+    const throwMesh=bed.getObjectByName('folded cocoa runner');
+    assert(duvet&&throwMesh&&bed.getObjectByName('oak reeding')?.isInstancedMesh);
+    const count=o=>o.geometry.getAttribute('position').count;
+    geometry.push(count(duvet));
+    assert(new Box3().setFromObject(throwMesh).max.y>new Box3().setFromObject(duvet).max.y);
+    assert.equal(bed.children.filter(o=>o.name==='plump cotton pillow').length,r.width<1.2?1:2);
+    assert.equal(bed.children.filter(o=>o.name==='split padded headboard').length,r.width<1.2?1:2);
+    assert.equal(bed.children.filter(o=>o.name==='carved semicircular relief').length,16);
+    for(const side of r.sides)bedside(bed,side,0,glow('reading'),high,true,2.77);
+    const bounds=new Box3().setFromObject(bed);
+    assert([...bounds.min,...bounds.max].every(Number.isFinite));
+  }
+  assert(geometry[0]<geometry[1]);
+}
+const dressing=new Group();
+wardrobe(dressing,2.5,.5,2.77,true,glow('shelf'));
+for(const name of ['shoe on sliding rack','glass cabinet front','closed bulk storage','integrated drawer','brass garment rail'])
+  assert(dressing.getObjectByName(name),name);
+assert(ottoman(new Group()).getObjectByName('round bolster'));
+assert(lounge(new Group(),true).getObjectByName('sculpted wraparound seat'));
+console.log('Five IFC-linked beds, two geometry variants, upholstery, wardrobe fittings and seating passed.');
