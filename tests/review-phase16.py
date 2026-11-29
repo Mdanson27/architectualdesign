@@ -86,7 +86,9 @@ def review(page,rooms):
             path.write_bytes(base64.b64decode(frame.pop('jpeg').split(',')[1]))
             metrics[path.stem]=frame
         print('Rendered',name,flush=True)
-    (OUT/'render-metrics.json').write_text(json.dumps(metrics,indent=2))
+    metrics_file=OUT/'render-metrics.json'
+    prior=json.loads(metrics_file.read_text()) if metrics_file.exists() else {}
+    metrics_file.write_text(json.dumps({**prior,**metrics},indent=2))
 
 def access(page,rooms):
     results={}
@@ -129,19 +131,27 @@ with sync_playwright() as p:
     assert len(rooms)==5 and all(r['wardrobes'] and r['suppressed'] for r in rooms),rooms
     (OUT/'installation.json').write_text(json.dumps(rooms,indent=2))
     # Exercise the same input handlers that drive the visible room controls.
-    for index,room in enumerate(rooms):
-        row=page.locator('#bedroomList .bedroomLighting').nth(index)
-        for n,key in enumerate(room['lamps']):
-            switch=row.locator('input[type=checkbox]').nth(n)
-            switch.evaluate('(el)=>el.click()')
-            assert not page.evaluate('i=>window.__AutoMindsQA.bedroomReport()[i].controls',index)[key]
-            switch.evaluate('(el)=>el.click()')
-        slider=row.locator('input[type=range]')
-        for value in (35,80):
-            slider.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input'))}",str(value))
-            assert page.evaluate('i=>window.__AutoMindsQA.bedroomReport()[i].controls.ambient',index)==value/100
+    page.evaluate("""() => {
+        const rows=[...document.querySelectorAll('#bedroomList .bedroomLighting')];
+        const report=()=>window.__AutoMindsQA.bedroomReport();
+        rows.forEach((row,i)=>{
+            const lamps=report()[i].lamps;
+            row.querySelectorAll('input[type=checkbox]').forEach((input,n)=>{
+                input.click();
+                if(report()[i].controls[lamps[n]])throw Error('Bedside switch failed');
+                input.click();
+            });
+            const slider=row.querySelector('input[type=range]');
+            for(const value of [35,80]){
+                slider.value=value;slider.dispatchEvent(new Event('input'));
+                if(report()[i].controls.ambient!==value/100)throw Error('Room dimmer failed');
+            }
+        });
+    }""")
     if os.getenv('ACCESS_ONLY')=='1':page.evaluate("window.__AutoMindsQA.bedroomView('F-MASTER',[115,4.6,-8],[117,4.4,-7],false,false)")
-    if os.getenv('ACCESS_ONLY')!='1':review(page,rooms)
+    if os.getenv('ACCESS_ONLY')!='1':
+        selected=os.getenv('REVIEW_ROOM')
+        review(page,[r for r in rooms if r['id']==selected] if selected else rooms)
     if os.getenv('VIEWS_ONLY')!='1':assert access(page,rooms),'Inspect access.json for failed routes'
     assert not errors,errors
     browser.close()

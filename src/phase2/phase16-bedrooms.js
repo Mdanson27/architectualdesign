@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {Reflector} from 'three/addons/objects/Reflector.js';
+import {measurePhase15Reflection} from './phase15-styling.js';
 import {BEDROOMS} from './phase16-plan.js';
 import {makeBed,bedside,ottoman,lounge,curtain,glow,finish,block,group,spindle} from './phase16-assets.js';
 import {runs,wardrobe} from './phase16-wardrobes.js';
@@ -7,6 +9,8 @@ const centre=new T.Vector3();
 const datum=r=>r.level==='first'?3.3:0;
 export function createBedroomInstallation({scene,records,origin,floorSampler,ceilingSampler,high}){
   const root=group(scene,'Studio Anne · bedrooms');
+  let sittingMirror=null;
+  const mirrorCentre=new T.Vector3();
   const sources=[],visualBeds=[],entries=[],collisionBoxes=[],sourceSet=new Set(),rooms=new Map();
   const support=(x,z,y)=>floorSampler(x-origin.x,z-origin.z,y)?.y;
   const ceiling=(x,z,y)=>ceilingSampler(x-origin.x,z-origin.z,y)?.y;
@@ -57,6 +61,25 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
       const rim=spindle(mirror,'bronze mirror rim',finish.bronze,0,0,0,.52,.52,.026,high?56:32);
       rim.rotation.x=Math.PI/2;
       spindle(mirror,'polished mirror',finish.mirror,0,0,.017,.503,.503,.009,high?56:32).rotation.x=Math.PI/2;
+      const size=high?256:128;
+      sittingMirror=new Reflector(new T.CircleGeometry(.50,high?56:32),{
+        textureWidth:size,textureHeight:size,multisample:0,clipBias:.003,color:0xc1bdb6
+      });
+      sittingMirror.name='master sitting mirror reflection';
+      sittingMirror.position.z=.024;mirror.add(sittingMirror);
+      sittingMirror.getWorldPosition(mirrorCentre);
+      const capture=sittingMirror.onBeforeRender;
+      let last=-Infinity;
+      sittingMirror.onBeforeRender=function(renderer,scene,camera,...args){
+        const now=performance.now();
+        if(renderer.getRenderTarget()||now-last<180)return;
+        last=now;
+        measurePhase15Reflection(renderer,()=>capture.call(this,renderer,scene,camera,...args));
+      };
+      const sconce=world(zone,'sitting area wall light',112.44,y+1.42,-6.45,Math.PI/2);
+      spindle(sconce,'bronze sconce back plate',finish.bronze,0,0,0,.10,.10,.026,24).rotation.x=Math.PI/2;
+      const globe=new T.Mesh(new T.SphereGeometry(.087,18,12),channels.accent);
+      globe.name='opal wall light';globe.position.z=.067;sconce.add(globe);
       const seat=world(zone,'master sitting area',113.64,y,-5.57,.50);
       const carpet=spindle(seat,'round woven sitting rug',finish.weave,0,.052,0,.90,.90,.014,high?52:28);
       carpet.scale.z=1.06;
@@ -120,6 +143,7 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
       const distance=(b.x-position.x)**2+(b.z-position.z)**2+3*(b.y+1.5-position.y)**2;
       if(distance<best){best=distance;closest=room;}
     }
+    if(sittingMirror)sittingMirror.visible=closest===suite&&position.distanceToSquared(mirrorCentre)<25;
     if(best>64)closest=null;
     if(closest!==active){active=closest;syncPool();}
   }

@@ -899,7 +899,7 @@ async function syncSourceLayers(initialManifest){
   roots:[sourceRoot,state.siteContext?.root,state.stage4LivingDining?.root,state.phase15?.root,
    state.stage5BedroomsStudy?.root,state.stage6WetAreas?.root,
    state.stage7StairsBalconiesLighting?.root,state.dining?.root,
-   state.decor?.group,state.movedSofa?.root,state.stairSafety?.root,
+   ...[...state.decor.rooms.values()].map(room=>room.zone),state.movedSofa?.root,state.stairSafety?.root,
    state.balconies?.root]});
  console.info('[Phase 10 render optimization]',phase10Renderer.status());
  if(!state.initialReady)startIntro();

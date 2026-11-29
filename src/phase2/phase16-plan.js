@@ -19,7 +19,7 @@ export const BEDROOMS = [
    entrance:'0vkTkPWHfAtQLRoIkUR6zs',wardrobe:[111.22,-.88],bath:[106.89,-1.55]},
   {id:'G-MAID',label:'Maid’s bedroom',level:'ground',area:11,guid:'3EC9pToLXAZAixMMlGmzE9',
    outline:[[108.30,-14.34],[112.22,-14.34],[112.22,-11.22],[110.28,-11.22],[110.28,-11.85],[108.30,-11.85]],
-   width:1.04,length:1.90,angle:-Math.PI/2,center:[111.13,-13.08],sides:[-.76],
+   width:1.04,length:1.90,angle:-Math.PI/2,center:[111.13,-13.25],sides:[-.76],
    entrance:'1Nv4lT5n5BGvY10NYkNJMQ',wardrobe:[110.75,-12.10],bath:[108.64,-10.91]}
 ];
 export const MASTER_BATH = {
