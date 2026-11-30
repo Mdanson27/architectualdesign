@@ -1,0 +1,184 @@
+import * as T from 'three';
+import {Reflector} from 'three/addons/objects/Reflector.js';
+import {measurePhase15Reflection} from './phase15-styling.js';
+import {BEDROOMS} from './phase16-plan.js';
+import {insidePolygon} from './stage1-plan-crosswalk.js';
+import {makeBed,bedside,ottoman,lounge,curtain,glow,finish,block,group,spindle} from './phase16-assets.js';
+import {runs,wardrobe} from './phase16-wardrobes.js';
+
+const centre=new T.Vector3();
+const datum=r=>r.level==='first'?3.3:0;
+export function createBedroomInstallation({scene,records,origin,floorSampler,ceilingSampler,high}){
+  const root=group(scene,'Studio Anne · bedrooms');
+  let sittingMirror=null;
+  const mirrorCentre=new T.Vector3();
+  const sources=[],visualBeds=[],entries=[],collisionBoxes=[],sourceSet=new Set(),rooms=new Map();
+  const support=(x,z,y)=>floorSampler(x-origin.x,z-origin.z,y)?.y;
+  const ceiling=(x,z,y)=>ceilingSampler(x-origin.x,z-origin.z,y)?.y;
+  const byGuid=new Map(records.map(rec=>[rec.mesh.userData.ifc?.guid,rec]));
+  const collider=mesh=>{mesh.updateWorldMatrix(true,true);collisionBoxes.push(new T.Box3().setFromObject(mesh));};
+  function world(parent,name,x,y,z,angle=0){return group(parent,name,x-origin.x,y,z-origin.z,angle);}
+  for(const r of BEDROOMS){
+    const rec=byGuid.get(r.guid);if(!rec||rec.layer.level!==r.level)continue;
+    const [x,z]=r.center,y=support(x,z,datum(r));
+    if(!Number.isFinite(y)||Math.abs(y-datum(r))>.15)continue;
+    const zone=group(root,r.label);
+    const bed=makeBed(r,{high});bed.name=r.label;zone.add(bed);
+    bed.position.set(x-origin.x,y,z-origin.z);bed.rotation.y=r.angle;
+    bed.userData={sourceGuid:r.guid,floor:r.level,footprint_m:[r.width,r.length],phase16:true};
+    // Exclude rugs and high wall artwork from the visitor's body envelope.
+    for(const o of bed.children.filter(o=>o.name==='low upholstered rail'||o.name==='split padded headboard'))collider(o);
+    const surround=world(zone,'bedroom textiles and lighting',x,y,z,r.angle);
+    const channels={left:glow('left reading light'),right:glow('right reading light'),accent:glow('headboard wash'),ambient:glow('ambient diffuser')};
+    block(surround,'concealed headboard LED',channels.accent,0,1.216,-r.length/2-.06,r.width*.93,.016,.038);
+    block(surround,'woven bedroom rug',finish.weave,0,.051,.17,r.width+.31,.019,r.length+.25,.009);
+    const state={r,zone,bed,channels,controls:{left:true,right:true,ambient:.8},lamps:[],wardrobes:0,wardrobeHeights:[],support:y};
+    const top=ceiling(x,z,datum(r));
+    for(const offset of r.sides){
+      const drawer=group(surround,'bedside assembly',offset,0,-r.length/2+.23);
+      const key=offset<0?'left':'right';
+      bedside(drawer,0,0,channels[key],high,r.id!=='F-BEDROOM-2'&&!(r.id==='F-MASTER'&&key==='right')&&Number.isFinite(top),top-y);
+      collider(drawer.children[0]);state.lamps.push({key,anchor:drawer});
+    }
+    if(Number.isFinite(top)){
+      const fixture=world(zone,'ceiling rose',x,top-.045,z);
+      spindle(fixture,'recessed brass bezel',finish.brass,0,0,0,.075,.075,.018);
+      spindle(fixture,'warm ambient diffuser',channels.ambient,0,-.012,0,.061,.061,.009);
+    }
+    // Gather the curtains beside verified windows, on the room-facing side.
+    const drapes={
+      'F-MASTER':[119.64,-9.06,-Math.PI/2], 'G-BEDROOM':[115.68,-13.56,0],
+      'G-MAID':[111.37,-14.26,0], 'F-BEDROOM-2':[109.17,-14.26,0],
+      'F-BEDROOM-3':[111.87,.48,Math.PI]
+    };
+    const [cx,cz,angle]=drapes[r.id];const cy=ceiling(cx,cz,datum(r));
+    if(Number.isFinite(cy)){
+      const drape=world(zone,'window-side curtain',cx,y,cz,angle);
+      curtain(drape,.24,cy-y-.07,high);
+      block(drape,'ceiling track',finish.bronze,0,cy-y-.035,0,.27,.033,.028);
+    }
+    if(r.id==='F-MASTER'){
+      const mirror=world(zone,'round sitting area mirror',112.409,y+1.49,-5.67,Math.PI/2);
+      const rim=spindle(mirror,'bronze mirror rim',finish.bronze,0,0,0,.52,.52,.026,high?56:32);
+      rim.rotation.x=Math.PI/2;
+      spindle(mirror,'polished mirror',finish.mirror,0,0,.017,.503,.503,.009,high?56:32).rotation.x=Math.PI/2;
+      const size=high?256:128;
+      sittingMirror=new Reflector(new T.CircleGeometry(.50,high?56:32),{
+        textureWidth:size,textureHeight:size,multisample:0,clipBias:.003,color:0xc1bdb6
+      });
+      sittingMirror.name='master sitting mirror reflection';
+      sittingMirror.position.z=.024;mirror.add(sittingMirror);
+      sittingMirror.getWorldPosition(mirrorCentre);
+      const capture=sittingMirror.onBeforeRender;
+      let last=-Infinity;
+      sittingMirror.onBeforeRender=function(renderer,scene,camera,...args){
+        const now=performance.now();
+        if(renderer.getRenderTarget()||now-last<180)return;
+        last=now;
+        measurePhase15Reflection(renderer,()=>capture.call(this,renderer,scene,camera,...args));
+      };
+      const sconce=world(zone,'sitting area wall light',112.44,y+1.42,-6.45,Math.PI/2);
+      spindle(sconce,'bronze sconce back plate',finish.bronze,0,0,0,.10,.10,.026,24).rotation.x=Math.PI/2;
+      const globe=new T.Mesh(new T.SphereGeometry(.087,18,12),channels.accent);
+      globe.name='opal wall light';globe.position.z=.067;sconce.add(globe);
+      const seat=world(zone,'master sitting area',113.64,y,-5.57,.50);
+      const carpet=spindle(seat,'round woven sitting rug',finish.weave,0,.052,0,.90,.90,.014,high?52:28);
+      carpet.scale.z=1.06;
+      const chaise=lounge(seat,high);collider(chaise);
+      const table=group(seat,'pedestal side table',.73,0,.16);
+      spindle(table,'tapered oak base',finish.wood,0,.17,0,.07,.15,.32);
+      spindle(table,'round wood top',finish.oak,0,.35,0,.22,.22,.035,28);collider(table);
+      const bench=ottoman(world(zone,'master ottoman',117.97,y,-7.13,Math.PI),1.04);collider(bench);
+    }
+    sources.push(rec);sourceSet.add(rec);visualBeds.push(bed);rooms.set(r.id,state);
+    entries.push({id:r.id,label:r.label,level:r.level,center:bed.position.clone(),area:rec.box.getSize(new T.Vector3()),styledFootprint:bed.userData.footprint_m});
+  }
+  for(const [id,x,z,w,d,angle,display] of runs){
+    const room=rooms.get(id);if(!room)continue;
+    const base=datum(room.r),y=support(x,z,base),top=ceiling(x,z,base);
+    // Use actual source cabinet crowns if a roof-layer underside cannot be sampled.
+    const rack=world(room.zone,'fitted wardrobe',x,Number.isFinite(y)?y:base,z,angle);
+    rack.updateWorldMatrix(true,false);
+    const footprint=new T.Box3().setFromCenterAndSize(rack.position,new T.Vector3(Math.abs(Math.cos(angle))*w+Math.abs(Math.sin(angle))*d,8,Math.abs(Math.sin(angle))*w+Math.abs(Math.cos(angle))*d));
+    const replaced=records.filter(o=>{
+      if(o.layer.level!==room.r.level||!/^FU - 00[25]$/.test(o.mesh.userData.ifc?.name))return false;
+      o.box.getCenter(centre);
+      const oldGroundBay=id==='G-BEDROOM'&&centre.x+origin.x>=116.10&&centre.x+origin.x<=118.61&&
+        centre.z+origin.z>=-10.075&&centre.z+origin.z<=-9.447;
+      return (oldGroundBay||(footprint.intersectsBox(o.box)&&o.box.max.y>base+.05))&&o.box.min.y>=base-.02;
+    });
+    const crown=Math.max(base,...replaced.map(o=>o.box.max.y));
+    const height=Number.isFinite(top)?top-y-.025:crown-y;
+    if(!Number.isFinite(y)||!Number.isFinite(height)||height<2.05||height>3.65){room.zone.remove(rack);continue;}
+    wardrobe(rack,w,d,height,display,room.channels.accent);collider(rack);room.wardrobes++;room.wardrobeHeights.push(height);
+    for(const rec of replaced)sourceSet.add(rec);
+  }
+
+  const suite=rooms.get('F-MASTER');
+  if(suite?.wardrobes===3){
+    const x=117.31,z=-11.75,h=ceiling(x,z,3.3);
+    if(Number.isFinite(h)){
+      const mount=world(suite.zone,'walk-in ring pendant',x,h,z);
+      spindle(mount,'ceiling canopy',finish.bronze,0,-.014,0,.075,.075,.028);
+      for(const dx of [-.25,.25])spindle(mount,'ring suspension',finish.bronze,dx,-.18,0,.003,.003,.36);
+      const ring=new T.Mesh(new T.TorusGeometry(.29,.012,7,high?48:28),suite.channels.ambient);
+      ring.name='warm suspended ring';ring.rotation.x=Math.PI/2;ring.position.y=-.36;mount.add(ring);
+    }
+  }
+  // Three non-shadow-casting lights are shared across rooms. Distant rooms
+  // retain material-based lighting. Walking between bedrooms reassigns the pool.
+  const pool=['ambient','left','right'].map(key=>{const light=new T.PointLight(0xffbd83,0,5,2);light.name='2700K bedroom '+key;scene.add(light);return light;});
+  let night=false,enabled=true,layers={ambient:true,task:true,accent:true},active=null;
+  function lightRoom(room){
+    const show=enabled&&room.zone.visible&&root.visible;
+    for(const [key,m] of Object.entries(room.channels)){
+      const value=key==='accent'?layers.accent:key==='ambient'?layers.ambient*room.controls.ambient:layers.task&&room.controls[key];
+      m.emissiveIntensity=show&&value?(night?1.65:.30)*Number(value):0;
+    }
+  }
+  function focus(position){
+    let closest=null,best=Infinity;
+    const x=position.x+origin.x,z=position.z+origin.z;
+    for(const room of rooms.values()){
+      if(!room.zone.visible||!root.visible)continue;
+      const b=room.bed.position;
+      // Local point lights must not illuminate the sitting room through the
+      // shared wall when the visitor leaves a bedroom. Cabinet LEDs retain
+      // their material illumination independently of this light pool.
+      const inDressing=room===suite&&x>=115.78&&x<=118.60&&z>=-13.64&&z<=-9.45;
+      if(position.y<b.y||position.y>b.y+3.3||(!inDressing&&!insidePolygon([x,z],room.r.outline)))continue;
+      const distance=(b.x-position.x)**2+(b.z-position.z)**2+3*(b.y+1.5-position.y)**2;
+      if(distance<best){best=distance;closest=room;}
+    }
+    if(sittingMirror)sittingMirror.visible=closest===suite&&position.distanceToSquared(mirrorCentre)<25;
+    if(best>64)closest=null;
+    if(closest!==active){active=closest;syncPool();}
+  }
+  function syncPool(){
+    const room=active;
+    pool.forEach((light,i)=>{
+      const key=['ambient','left','right'][i],lamp=room?.lamps.find(l=>l.key===key);
+      light.visible=!!room&&root.visible&&room.zone.visible&&enabled&&(i===0?layers.ambient&&room.controls.ambient>0:layers.task&&room.controls[key]&&!!lamp);
+      if(!light.visible)return;
+      if(i===0){light.position.copy(room.bed.position);light.position.y+=2.30;}
+      else{lamp.anchor.getWorldPosition(light.position);light.position.y+=.96;}
+      light.intensity=(night?1:.34)*(i===0?9*room.controls.ambient:2.6);
+    });
+  }
+  function update(opts={}){
+    night=opts.night??night;enabled=opts.enabled??enabled;layers={...layers,...opts.lightLayers};
+    if(opts.furnitureVisible!==undefined)root.visible=opts.furnitureVisible;
+    for(const room of rooms.values()){
+      if(opts.floor)room.zone.visible=opts.walking||opts.floor==='all'||opts.floor===room.r.level;
+      lightRoom(room);
+    }
+    syncPool();
+  }
+  function control(id,key,value){
+    const room=rooms.get(id);if(!room||!Object.hasOwn(room.controls,key))return;
+    room.controls[key]=key==='ambient'?Math.max(0,Math.min(1,value)):!!value;
+    lightRoom(room);syncPool();
+  }
+  return {group:root,visualBeds,sources,sourceSet,entries,rooms,collisionBoxes,update,focus,control,
+    circulationCorrections:[],circulationReviews:[],phase16:true};
+}

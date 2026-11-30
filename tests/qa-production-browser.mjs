@@ -155,12 +155,12 @@ try{
   "JSON.stringify(window.__AutoMindsQA.stage2SurfaceStatus())"));
  const integratedStart=JSON.parse(await evaluate(
   "JSON.stringify(window.__AutoMindsQA.productionDesignStatus())"));
- if(!fullStatus0||fullStatus0.mappedRooms!==10||fullStatus0.enhancedRooms!==9||
+ if(!fullStatus0||fullStatus0.mappedRooms!==10||fullStatus0.enhancedRooms!==10||
     fullStatus0.tiles<40||fullStatus0.finishedSourceWallParts<1||
     fullStatus0.finalPaletteApproved!==false||
     fullStatus0.roomPolygonsCertified!==false||
     !integratedStart?.active||integratedStart.visitorMustEnableStages||
-    integratedStart.currentSurfaceRooms!==9||!integratedStart.currentKitchenEnabled)
+    integratedStart.currentSurfaceRooms!==10||!integratedStart.currentKitchenEnabled)
   throw Error('PRODUCTION must load full-house room finishes and kitchen before the first view: '+
    JSON.stringify({fullStatus0,integratedStart}));
  console.log('PRODUCTION_INTERIORS_AUTOMATICALLY_VISIBLE',JSON.stringify({
@@ -343,17 +343,17 @@ try{
   throw Error('Stage 2 room floor/wall/ceiling/skirting UI incomplete: '+JSON.stringify(stage2Controls));
  const fullProposal=JSON.parse(await evaluate(
   "JSON.stringify(window.__AutoMindsQA.stage2ApplyWholeHouse())"));
- if(!fullProposal||fullProposal.enhancedRooms!==9||
+ if(!fullProposal||fullProposal.enhancedRooms!==10||
     fullProposal.tiles<40||!fullProposal.sourceGeometryUnmodified||
     !fullProposal.sourceColliderCountUnchanged||
     fullProposal.finalPaletteApproved!==false||
-    fullProposal.roomSelections['G-MAID'].floor!=='source')
+    fullProposal.roomSelections['G-MAID'].floor!=='ash')
   throw Error('Stage 2 ten-room proposal missing source-only safety: '+JSON.stringify(fullProposal));
  console.log('STAGE2_COMPLETE_PROPOSAL_BROWSER_QA',JSON.stringify({
   mappedRooms:fullProposal.mappedRooms,proposedRooms:fullProposal.enhancedRooms,
   tiles:fullProposal.tiles,wallParts:fullProposal.finishedSourceWallParts,
   ceilingPanels:fullProposal.ceilingPanels,skirting:fullProposal.skirtingPieces,
-  thresholdPieces:fullProposal.thresholds,maidUnchanged:true
+  thresholdPieces:fullProposal.thresholds,maidFloor:fullProposal.roomSelections['G-MAID'].floor
  }));
  // Optional legacy image: the Stage 9 matrix supersedes this slow capture.
  if(process.env.QA_LEGACY_SCREENSHOTS==='1')try{
@@ -368,7 +368,7 @@ try{
  const afterRoom=JSON.parse(await evaluate(
   "JSON.stringify(window.__AutoMindsQA.stage2ApplyOneRoom('G-DINING',"+
    "{floor:'caramel',wall:'stone-accent',ceiling:'beamed',palette:'mint',skirting:true}))"));
- if(!afterRoom||afterRoom.enhancedRooms!==9||
+ if(!afterRoom||afterRoom.enhancedRooms!==10||
     afterRoom.roomSelections['G-DINING'].floor!=='caramel'||
     afterRoom.roomSelections['G-DINING'].wall!=='stone-accent'||
     afterRoom.roomSelections['G-DINING'].ceiling!=='beamed')
@@ -389,7 +389,7 @@ try{
  // reverse/restore controls. Regular visitors never see the bare source house.
  const builtIn=JSON.parse(await evaluate(
   "JSON.stringify(window.__AutoMindsQA.stage2ApplyWholeHouse())"));
- if(!builtIn||builtIn.enhancedRooms!==9||builtIn.tiles<40)
+ if(!builtIn||builtIn.enhancedRooms!==10||builtIn.tiles<40)
   throw Error('Production room finishes did not return after QA restoration');
  const kitchenInitial=JSON.parse(await evaluate(
   "JSON.stringify(window.__AutoMindsQA.stage3KitchenStatus())"));

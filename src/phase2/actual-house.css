@@ -216,3 +216,7 @@ button,input,a{font:inherit}button{cursor:pointer}a{color:inherit;text-decoratio
  .sidebar.mobileExpanded .sourceNote{display:block}
  .production-design .sidebar.mobileExpanded .sourceNote.devOnly{display:none!important}
 }
+
+.bedroomLighting {display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;padding:.2rem .65rem .65rem;font-size:.75rem}
+.bedroomLighting label {display:flex;gap:.3rem;align-items:center}
+.bedroomLighting input[type=range] {width:5rem}

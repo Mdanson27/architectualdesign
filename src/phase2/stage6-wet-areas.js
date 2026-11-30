@@ -53,9 +53,9 @@ const sourceClass=r=>{
    Math.min(d.x,d.z)<.20&&Math.max(d.x,d.z)<.52))return null;
  return name==='FU - 011'?'wall-mounted-upper-fitting':'wall-mounted-lower-fitting';
 };
-export function auditStage6S1WetAnchors(records=[],origin={x:0,z:0}){
+export function auditStage6S1WetAnchors(records=[],origin={x:0,z:0},additionalZones=[]){
  const supported=[];
- for(const zone of STAGE6_SOURCE_S1_ZONES){
+ for(const zone of [...STAGE6_SOURCE_S1_ZONES,...additionalZones]){
   const entries=[];
   for(const r of records){
    if(r.layer?.level!==zone.level)continue;
@@ -72,7 +72,7 @@ export function auditStage6S1WetAnchors(records=[],origin={x:0,z:0}){
  return supported;
 }
 export function createStage6WetAreas({
- scene,origin={x:0,z:0},records=[],doors=[],
+ scene,origin={x:0,z:0},records=[],doors=[],additionalZones=[],
  floorSampler=()=>null
 }={}){
  if(!scene||typeof floorSampler!=='function')throw Error('Stage 6 requires real source floor evidence');
@@ -97,7 +97,7 @@ export function createStage6WetAreas({
    color:0xfff7e8,emissive:0xffecd4,emissiveIntensity:.95,roughness:.55})
  };
  const groups={};const lights=[];const stats={};
- const audit=auditStage6S1WetAnchors(records,origin);
+ const audit=auditStage6S1WetAnchors(records,origin,additionalZones);
  const originX=origin.x||0,originZ=origin.z||0;
  const loc=(x,y,z)=>[x-originX,y,z-originZ];
  let activeZones=0,sourceFittings=0,mirrorTrim=0,vanityAccents=0,

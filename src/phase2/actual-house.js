@@ -3,7 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import './actual-house.css';
-import {buildBedroomDecorations} from './house-enhancements.js';
+import {createBedroomInstallation} from './phase16-bedrooms.js';
+import {insidePolygon} from './stage1-plan-crosswalk.js';
+import {BEDROOMS,MASTER_BATH} from './phase16-plan.js';
 import {createCuratedSiteContext,auditSourceContext} from './site-context.js';
 import {createSiteWalkSupport} from './site-walk-support.js';
 import {createIFCWindowGlazing} from './window-glazing.js';
@@ -272,7 +274,7 @@ function refreshVisibility(){
   if(state.windows?.sourceSet.has(rec))rec.mesh.visible=false;
   if(rec.mesh.userData.facadeDuplicateHidden)rec.mesh.visible=false;
   if(state.showBalconies&&state.balconies?.concealed.has(rec))rec.mesh.visible=false;
-  if(state.decor?.sources.includes(rec)&&state.enhancedFurniture&&state.showFurniture)rec.mesh.visible=false;
+  if(state.decor?.sourceSet.has(rec)&&(state.enhancedFurniture||!state.showFurniture))rec.mesh.visible=false;
   if(state.dining?.sourceSet?.has(rec)&&state.showFurniture)rec.mesh.visible=false;
   if(state.movedSofa?.sourceSet?.has(rec)&&state.showFurniture)rec.mesh.visible=false;
   if(state.stage3Kitchen?.sourceSet?.has(rec)&&state.stage3Kitchen.status().enabled)rec.mesh.visible=false;
@@ -521,11 +523,11 @@ function renderStage1Audit(){
 }
 function setupEnhancements(){
  if(state.decor)return;
- state.decor=buildBedroomDecorations(state.meshes.filter(isResidenceRecord),scene);
+
  state.movedSofa=organizeSourceSittingFurniture(state.meshes,scene,state.origin,isResidenceRecord);
  state.solids.push(...state.movedSofa.colliders);
  console.info('[AutoMinds Sitting Room Access]',state.movedSofa.summary,
-  'bed adjustments',state.decor.circulationCorrections);
+  'source placement retained');
  state.facadeAudit=auditFacadeInfills(state.meshes,isResidenceRecord,state.origin);
  console.info('[AutoMinds First-Floor Verified Glazing]',state.facadeAudit.summary);
  state.windows=createIFCWindowGlazing(state.meshes,scene,isResidenceRecord,state.origin);
@@ -578,8 +580,13 @@ function setupEnhancements(){
  state.floorPreviewSummary=applyStudioAnneFloorPreview(mat.floor,maps,state.floorPreview);
  state.stage2Finishes=createStage2RoomFloorPreview(scene,state.origin,
   (x,z,level)=>sampleGround(x,z,level,.28,.4),maps);
+ state.decor=createBedroomInstallation({
+  scene,origin:state.origin,records:state.meshes.filter(isResidenceRecord),
+  floorSampler:(x,z,datum)=>sampleGround(x,z,datum,.30,.48),
+  ceilingSampler:sampleSourceCeiling,high:(navigator.deviceMemory??8)>=8
+ });
  state.stage2SurfaceSystem=createStage2SurfaceSystem({
-  scene,origin:state.origin,records:state.meshes,textureMaps:maps,
+  scene,origin:state.origin,records:state.meshes,textureMaps:maps,bedroomPlans:BEDROOMS,
   doors:state.doorSystem?.doors??[],
   floorSampler:(x,z,datum)=>sampleGround(x,z,datum,.30,.48),
   ceilingSampler:sampleSourceCeiling
@@ -605,6 +612,7 @@ function setupEnhancements(){
  });
  state.solids.push(...state.stage5BedroomsStudy.colliders);
  state.stage6WetAreas=createStage6WetAreas({
+  additionalZones:[MASTER_BATH,{id:"F-BEDROOM-2-WC",level:"first",bounds:[106.36,109.11,-10.00,-8.71],label:"17 m² bedroom WC",shower:false}],
   scene,origin:state.origin,records:state.meshes,
   doors:state.doorSystem?.doors??[],
   floorSampler:(x,z,datum)=>sampleGround(x,z,datum,.30,.48)
@@ -658,17 +666,27 @@ function buildBedroomNavigator(){
  const panel=$('bedroomList');panel.textContent='';
  for(const item of state.decor.entries){
   const btn=document.createElement('button');btn.type='button';btn.className='bedroomItem';
-  const level=item.level==='first'?'First floor':'Ground floor';
-  btn.innerHTML='<strong>'+level+' · Bed '+(item.id+1)+'</strong><span>IFC furniture footprint · '+item.area.x.toFixed(2)+' × '+item.area.z.toFixed(2)+' m</span>';
+  const room=state.decor.rooms.get(item.id);
+  btn.textContent=item.label;
   btn.addEventListener('click',()=>{
    if(state.mode==='walk')exitWalk();
    applyFloorSelection(item.level);
    const floor=sourceLevels[item.level];
-   const spawn=findSpawn(floor,item.center.x,item.center.z,true);
+   const spawn=findSpawn(floor,item.center.x,item.center.z,room.r);
    if(!spawn){toast('No safe walkway found beside this bed yet. Inspect this source location from above.');return;}
    enterWalk(spawn,item.center);$('bedroomPanel').classList.add('hidden');state.roomListVisible=false;
   });
   panel.appendChild(btn);
+  const controls=document.createElement('div');controls.className='bedroomLighting';
+  for(const {key} of room.lamps){
+   const label=document.createElement('label'),input=document.createElement('input');
+   input.type='checkbox';input.checked=true;input.onchange=()=>state.decor.control(room.r.id,key,input.checked);
+   label.append(input,' '+(key==='left'?'Left':'Right')+' bedside');controls.append(label);
+  }
+  const label=document.createElement('label'),dim=document.createElement('input');
+  dim.type='range';dim.min=0;dim.max=100;dim.value=80;dim.setAttribute('aria-label',item.label+' ambient brightness');
+  dim.oninput=()=>state.decor.control(room.r.id,'ambient',Number(dim.value)/100);
+  label.append('Ambient ',dim);controls.append(label);panel.append(controls);
  }
  $('bedroomCount').textContent=state.decor.entries.length+' IFC bed positions located';
 }
@@ -881,7 +899,7 @@ async function syncSourceLayers(initialManifest){
   roots:[sourceRoot,state.siteContext?.root,state.stage4LivingDining?.root,state.phase15?.root,
    state.stage5BedroomsStudy?.root,state.stage6WetAreas?.root,
    state.stage7StairsBalconiesLighting?.root,state.dining?.root,
-   state.decor?.group,state.movedSofa?.root,state.stairSafety?.root,
+   ...[...state.decor.rooms.values()].map(room=>room.zone),state.movedSofa?.root,state.stairSafety?.root,
    state.balconies?.root]});
  console.info('[Phase 10 render optimization]',phase10Renderer.status());
  if(!state.initialReady)startIntro();
@@ -1076,8 +1094,10 @@ function findSpawn(level=0,x=null,z=null,nearFurniture=false){
  for(const [a,b] of offsets){
   const candidate=sampleGround(xx+a,zz+b,level,2.4,2.0);
   if(!candidate || Math.abs(candidate.y-level)>1.45)continue;
+  if(nearFurniture&&!insidePolygon([candidate.x+state.origin.x,candidate.z+state.origin.z],nearFurniture.outline))continue;
   const hazard=nearby(state.solids,candidate.x,candidate.y+1,candidate.z,.65)
    .filter(r=>{
+    if(!r.mesh.visible)return false;
     if(!['walls','columns','doors','furniture','proxies'].includes(r.category))return false;
     const name=String(r.mesh.userData.ifc?.name||'').toUpperCase();
     if(r.category==='proxies'&&(/TREAD|STAIR|SLA -|LANDING|STEP/.test(name)))return false;
@@ -1090,8 +1110,7 @@ function findSpawn(level=0,x=null,z=null,nearFurniture=false){
    candidate.y+1.2>b.min.y&&candidate.y+.2<b.max.y &&
    candidate.x>b.min.x-.3 && candidate.x<b.max.x+.3 &&
    candidate.z>b.min.z-.3 && candidate.z<b.max.z+.3))continue;
-  if(nearFurniture&&state.decor?.sources.some(r=>{
-   const b=r.box;
+  if(state.decor?.group.visible&&state.decor.collisionBoxes.some(b=>{
    return candidate.y+1.45>b.min.y && candidate.y+.22<b.max.y &&
     candidate.x>b.min.x-visitorRadius && candidate.x<b.max.x+visitorRadius &&
     candidate.z>b.min.z-visitorRadius && candidate.z<b.max.z+visitorRadius;
@@ -1276,7 +1295,7 @@ function detectObstacle(oldX,oldZ,nextX,nextZ,footY){
    return true;
   });
   if(blocking){
-    state.lastCollisionBlocker={kind:'IFC source mesh',name:blocking.object?.userData?.ifc?.name??blocking.object?.name??null,
+    state.lastCollisionBlocker={kind:'IFC source mesh',doorId:blocking.object?.userData?.doorId,name:blocking.object?.userData?.ifc?.name??blocking.object?.name??null,
       guid:blocking.object?.userData?.ifc?.guid??null,
       point:blocking.point.toArray().map(x=>+x.toFixed(3)),distance:+blocking.distance.toFixed(3)};
     return true;
@@ -1434,7 +1453,7 @@ function diagnoseS1Openings(){
 }
 // S1 route verification: sample real source floor surfaces, obey actual
 // walls, doors, furniture and balcony guards. No teleport or invented path.
-function checkPlanCirculation(){
+function checkPlanCirculation(targets=PLAN_ROUTE_TARGETS){
  if(!state.initialReady||!state.doorSystem)return {error:'IFC source not loaded'};
  if(state.mode==='walk')exitWalk();
  const prev={floor:state.floor,section:state.sectionEnabled};
@@ -1446,12 +1465,22 @@ function checkPlanCirculation(){
   state.floor='all';state.sectionEnabled=false;refreshVisibility();
   for(const {d} of saved){d.current=1;d.target=1;}
   state.doorSystem.update(.01);
-  const result=PLAN_ROUTE_TARGETS.map(t=>{
+  const bedroomProbe=targets!==PLAN_ROUTE_TARGETS;
+  const portals=[...(state.planCirculation?.apertures??[])];
+  if(bedroomProbe)for(const d of state.doorSystem.doors){
+   if(!d.removedFromPlan)portals.push({id:d.id,cx:d.position.x,cz:d.position.z,alongX:d.alongX,groundY:d.groundY});
+  }
+  const result=targets.map(t=>{
     const xy=a=>[a[0]-state.origin.x,a[1]-state.origin.z];
+    if(t.openDoors){
+     for(const d of state.doorSystem.doors){
+      d.current=d.target=Number(d.source.some(o=>t.openDoors.includes(o.mesh.userData.ifc?.guid)));
+     }
+     state.doorSystem.update(.01);
+    }
     const start=xy(t.start),end=xy(t.end);
     const route=findPhysicalRoute({
-      start,end,level:t.level,gridStep:.24,maxVisited:3500,
-      portals:state.planCirculation?.apertures??[],
+      start,end,level:t.level,gridStep:bedroomProbe ? .12 : .24,maxVisited:bedroomProbe?6500:3500,portals,
       ground:(x,z,y)=>sampleGround(x,z,y,.40,.68),
       blocked:(x,z,nx,nz,y)=>detectObstacle(x,z,nx,nz,y)
     });
@@ -1985,6 +2014,7 @@ function animate(){
  state.stage3Kitchen?.update(dt);
  if(state.mode==='walk')advanceWalk(dt);
  else if(orbit.enabled)orbit.update();
+ state.decor?.focus(camera.position);
  if(state.mapOpen){lastMapUpdate+=dt;if(lastMapUpdate>.12){mapDraw();lastMapUpdate=0;}}
  if(state.mode==='walk'){
   lastHudUpdate+=dt;
@@ -2171,6 +2201,25 @@ if(isLocalQA){
     repairedWindowApertures:state.doorApertureAudit?.windowObstructedCount??0,
     openingRegistry:state.doorApertureAudit?.summary??null,
     blockedCuts:state.doorApertureAudit?.occlusionDetails??[]}),
+  bedroomReport:()=>[...state.decor.rooms.values()].map(({r,bed,wardrobes,wardrobeHeights,lamps})=>({
+   id:r.id,level:r.level,location:bed.position.clone().add(state.origin).toArray(),angle:r.angle,sides:r.sides,wardrobes,wardrobeHeights,
+   lamps:lamps.map(l=>l.key),controls:{...state.decor.rooms.get(r.id).controls},suppressed:[...state.decor.sourceSet].every(rec=>!rec.mesh.visible)
+  })),
+  bedroomRoutes:targets=>checkPlanCirculation(targets),
+  bedroomFrame:()=>{
+   syncViewport();phase10Renderer.render(renderer,camera,{allowLod:false});
+   return {jpeg:renderer.domElement.toDataURL('image/jpeg',.91),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};
+  },
+  bedroomView:(id,eye,target,night,section)=>{
+   const room=state.decor.rooms.get(id);if(!room)return false;
+   phase12ReferenceCapture=true;phase12Graphics.suspend();
+   if(state.mode==='walk')exitWalk();
+   state.floor=room.r.level;state.sectionEnabled=section;state.showFurniture=true;
+   if(state.night!==night)toggleLighting();refreshVisibility();
+   orbit.minDistance=.1;camera.position.set(eye[0]-state.origin.x,eye[1],eye[2]-state.origin.z);
+   orbit.target.set(target[0]-state.origin.x,target[1],target[2]-state.origin.z);
+   camera.lookAt(orbit.target);orbit.update();state.decor.focus(camera.position);return true;
+  },
   phase15Status:()=>state.phase15?.status()??null,
   phase15View:(eye,target,section=false)=>{
    if(!state.initialReady||!qaPage||!state.phase15)return null;
