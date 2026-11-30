@@ -45,7 +45,7 @@ The existing two-flight source stairs, middle landing, verified three balcony sl
 
 ### Stage 8 — Exterior landscaping, compound, parking and night lighting
 
-Stage 8 is now automatically installed in the **existing** production site, without a preview/activation button. Approved palm-side 4 m sliding gate, straight 4.6 m driveway, broad court with three parking bays, majority-green lawn and three original palms remain untouched. The site receives subtle mowing texture, proposed perimeter tropical plant clusters, small parking-end detail, decorative gravel edge, warm 2900 K bollards and gate/palm uplights. The physical exterior walker now registers new shrub and bollard obstacles. **No invented civil drainage, new gates, walls, parking slabs or shade structures.** Review `docs/stage-08-exterior-landscaping.md` and run `npm run test:stage8`.
+Stage 8 is now automatically installed in the **existing** production site, without a preview/activation button. Approved palm-side 4 m sliding gate, straight 4.6 m driveway, broad court with three parking bays, majority-green lawn and three original palms remain untouched. The site receives subtle mowing texture, proposed perimeter tropical plant clusters, small parking-end detail, decorative gravel edge, warm 2900 K bollards and gate/palm uplights. The physical exterior walker now registers new shrub and bollard obstacles. Phase 17 fits a sand-coloured canopy over the three existing bays and a flush slotted grate at the court edge. Review `docs/stage-08-exterior-landscaping.md` and run `npm run test:stage8`.
 
 ### Stage 9 — Final technical verification, performance and client acceptance
 

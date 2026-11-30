@@ -39,7 +39,7 @@ assert.equal(sys.summary.upperStairExitUnobstructed,true);
 assert.equal(sys.summary.guardHeightMetres,1.05);
 assert.equal(sys.root.parent,scene);
 assert(sys.root.children.some(o=>o.name.startsWith('CONTINUOUS_HANDRAIL_CENTRE_U_FLIGHTS')));
-assert(sys.root.children.some(o=>o.name.startsWith('VERTICAL_GUARD_BALUSTER')));
+assert(sys.root.children.some(o=>o.name.startsWith('CLEAR_GLASS_GUARD')));
 assert(sys.root.children.some(o=>o.name.startsWith('WALL_HANDRAIL')));
 assert(sys.root.children.some(o=>o.name.startsWith('GUARD_POST_FIRST_FLOOR_VOID_EDGE')));
 assert.equal(sys.transitionDeck.name,'SOURCE_STAIR_FIRST_FLOOR_TRANSITION_NOSING');

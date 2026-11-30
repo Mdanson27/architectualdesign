@@ -1,6 +1,6 @@
 import * as THREE from 'three';
+import {installWetFittings} from './phase17-wet-fittings.js';
 import {buildClippedFloor} from './phase14abc-flooring.js';
-import {STAGE1_PLAN_SKETCHES,insidePolygon} from './stage1-plan-crosswalk.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /**
@@ -38,6 +38,28 @@ export const STAGE6_SOURCE_S1_ZONES=Object.freeze([
 ]);
 const sourceDatums={ground:0,first:3.3};
 const round=n=>Math.round(n*1000)/1000;
+// Inside faces from the IFC walls, with the master suite's L-shaped return.
+const ROOM_FLOORS={
+ 'G-POWDER-WC':[106.36,109.11,-10.005,-8.715],
+ 'G-MAID-WC-SH':[107.875,110.067,-11.644,-10.212],
+ 'G-BEDROOM-WC-SH':[112.433,114.204,-13.644,-11.224],
+ 'F-BEDROOM-WC':[106.33,107.643,-2.763,-.166],
+ 'F-BEDROOM-2-WC':[106.36,109.11,-10.005,-8.715]
+};
+function porcelainMap(){
+ const size=128,bytes=new Uint8Array(size*size*4);
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const k=(j*size+i)*4;
+  const n=Math.sin(i*12.98+j*78.23)*43758.5453;
+  const tone=(i===0||j===0)?-.14:.020*Math.sin((i+j*.45)*.09)+.024*(n-Math.floor(n)-.5);
+  for(let c=0;c<3;c++)bytes[k+c]=Math.round([221,214,203][c]*(1+tone));
+  bytes[k+3]=255;
+ }
+ const map=new THREE.DataTexture(bytes,size,size,THREE.RGBAFormat);
+ map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;
+ map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true;
+ return map;
+}
 function inZone(x,z,zone,margin=0){
  const [xmin,xmax,zmin,zmax]=zone.bounds;
  return x>=xmin+margin&&x<=xmax-margin&&z>=zmin+margin&&z<=zmax-margin;
@@ -86,6 +108,9 @@ export function createStage6WetAreas({
  const root=new THREE.Group();root.name='STAGE6_SOURCE_S1_WET_AREA_FINISHES';
  root.userData={stage6:true,productionIntegrated:true};scene.add(root);
  const materials={
+  concrete:new THREE.MeshStandardMaterial({color:0xc7b9a4,roughness:.92}),
+  screen:new THREE.MeshStandardMaterial({color:0xa9c5bf,roughness:.12,transparent:true,opacity:.25,depthWrite:false}),
+  mirror:new THREE.MeshStandardMaterial({color:0xc5cecc,roughness:.18,metalness:.48}),
   porcelain:new THREE.MeshStandardMaterial({color:0xe8e5df,roughness:.48,metalness:0}),
   porcelainAccent:new THREE.MeshStandardMaterial({color:0xc7c5bd,roughness:.55}),
   grout:new THREE.MeshStandardMaterial({color:0xe1dfda,roughness:.75}),
@@ -96,7 +121,8 @@ export function createStage6WetAreas({
   led:new THREE.MeshStandardMaterial({
    color:0xfff7e8,emissive:0xffecd4,emissiveIntensity:.95,roughness:.55})
  };
- const groups={};const lights=[];const stats={};
+ materials.porcelain.map=porcelainMap();
+ const colliders=[];const groups={};const lights=[];const stats={};
  const audit=auditStage6S1WetAnchors(records,origin,additionalZones);
  const originX=origin.x||0,originZ=origin.z||0;
  const loc=(x,y,z)=>[x-originX,y,z-originZ];
@@ -169,16 +195,13 @@ export function createStage6WetAreas({
   const validEntries=zone.entries.filter(e=>e.record.mesh.visible);
   if(!validEntries.length)continue;
   activeZones++;sourceFittings+=validEntries.length;
-  const bounds=zone.bounds;const tileStep=.42;
-  const nearAnchor=(x,z)=>validEntries.some(e=>Math.hypot(x-e.x,z-e.z)<1.09);
-  // Do not fill an entire unverified bathroom bounding rectangle. Retain
-  // the existing anchor restriction and exclude overlapping Stage 2 rooms.
-  const [xmin,xmax,zmin,zmax]=bounds;
-  const overlappingRooms=Object.entries(STAGE1_PLAN_SKETCHES).filter(([id,p])=>p.floor===zone.level&&id!=='G-MAID');
-  const built=buildClippedFloor({polygon:[[xmin,zmin],[xmax,zmin],[xmax,zmax],[xmin,zmax]],origin,step:tileStep,datum,offset:.018,
+  const [xmin,xmax,zmin,zmax]=ROOM_FLOORS[zone.id]??zone.bounds;
+  const polygon=zone.id==='F-MASTER-BATH'
+   ?[[112.435,-13.643],[115.58,-13.643],[115.58,-11.225],[114.218,-11.225],[114.218,-9.466],[112.435,-9.466]]
+   :[[xmin,zmin],[xmax,zmin],[xmax,zmax],[xmin,zmax]];
+  const built=buildClippedFloor({polygon,origin,step:.60,uvScale:.8,datum,offset:.018,
    sample:(lx,lz)=>{
     const x=lx+originX,z=lz+originZ;
-    if(!nearAnchor(x,z)||overlappingRooms.some(([,p])=>insidePolygon([x,z],p.vertices)))return null;
     const y=actualFloor(x,z,zone.level);return y===null?null:{y};
    }});
   if(built.cells){
@@ -207,42 +230,13 @@ export function createStage6WetAreas({
     axis==='x'?0:Math.PI/2,zone.id);
    wallCladdingPanels++;zstat.wallCladding++;
   }
-  for(const e of validEntries){
-   const b=e.record.box,d=b.getSize(new THREE.Vector3());
-   const cx=e.x,cz=e.z,centerY=(b.min.y+b.max.y)/2;
-   if(e.kind==='wall-mounted-upper-fitting'){
-    // Source FU-011 appears as a real narrow, tall raised panel. Accent the
-    // original source panel with slim nickel/brass trims and a 3500K glow;
-    // its underlying mesh stays visible and dimensionally unchanged.
-    const thinX=d.x<d.z;
-    const long=Math.max(.20,Math.max(d.x,d.z));
-    for(const sign of [-1,1]){
-     const px=thinX?cx:cx+sign*(long/2+.008);
-     const pz=thinX?cz+sign*(long/2+.008):cz;
-     rounded(group,'brushed-metal-mirror-side',
-      [thinX?.012:.020,Math.min(d.y,1.20),thinX?.02:.012],.003,
-      materials.brass,px,centerY,pz,0,zone.id);
-    }
-    rounded(group,'mirror-neutral-white-led',
-     [thinX?.018:long,.012,thinX?long:.018],.003,
-     materials.led,cx,b.max.y+.018,cz,0,zone.id);
-    const light=new THREE.PointLight(0xfff0db,0,1.55,2);
-    light.position.set(...loc(cx,b.max.y+.035,cz));light.castShadow=false;
-    group.add(light);lights.push({light,level:zone.level,zone:zone.id});
-    taskLights++;mirrorTrim++;zstat.mirrorFrames++;
-   }else{
-    // FU-012 is an actual wall-mounted, lower-height sanitary-area
-    // component. Add a restrained small brushed-metal accessory shelf
-    // beneath the real piece. Do not name it a verified sink or toilet.
-    const y=Math.max(datum+.53,b.min.y-.07);
-    rounded(group,'brushed-nickel-vanity-accessory-ledge',
-     [.34,.026,.16],.009,materials.chrome,
-     cx,y,cz,0,zone.id);
-    rounded(group,'waterproof-concealed-cabinet-face-concept',
-     [.34,.18,.12],.016,materials.ivory,
-     cx,y-.125,cz,0,zone.id);
-    vanityAccents++;zstat.vanityShelfDetails++;
-   }
+  const fitting=installWetFittings({zone,group,origin,records,actualFloor,materials,colliders});
+  zstat.vanityShelfDetails=Number(Boolean(fitting));
+  if(fitting){
+   lights.push({light:fitting.light,level:zone.level,zone:zone.id});
+   vanityAccents++;taskLights++;mirrorTrim++;zstat.mirrorFrames++;
+   zstat.mount=fitting.mount;zstat.separator=fitting.screen;
+   zstat.showerGlassCreated=Number(fitting.screen==='STAGE6_CLEAR_SHOWER_RETURN');
   }
  }
  let floor='all',walk=false,furnitureVisible=true,lightsOn=true,night=false,taskLayer=true;
@@ -271,7 +265,7 @@ export function createStage6WetAreas({
    illuminatedServiceMirrors:taskLights,sourceFloorProbesPassed:sourceProbes,
    sourceGeometryPreserved:sourceUnchanged(),sourceDoorCollidersPreserved:true,
    sourceWallCollidersPreserved:true,addedInternalWalls:0,addedDoors:0,
-   newShowerPartitionsCreated:0,newUnverifiedToiletsCreated:0,
+   newShowerPartitionsCreated:Object.values(stats).filter(s=>s.separator).length,newUnverifiedToiletsCreated:0,
    exactBathroomPolygonsCertified:false,wetAreaWaterproofingCertified:false,
    bidetDrainageCertified:false,ventilationEngineered:false,
    roomSelectionsArchitectApproved:false,clientApproved:false,
@@ -281,9 +275,10 @@ export function createStage6WetAreas({
  }
  function dispose(){
   root.traverse(o=>{if(o.isMesh)o.geometry?.dispose()});
+  materials.porcelain.map.dispose();
   Object.values(materials).forEach(m=>m.dispose());
   scene.remove(root);
  }
  update();
- return {root,groups,update,status,dispose};
+ return {root,groups,colliders,update,status,dispose};
 }

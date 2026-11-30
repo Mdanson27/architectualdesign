@@ -1,3 +1,4 @@
+import {WET_ROOM_DISPLAY_SHEETS} from './phase17-wet-fittings.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -278,6 +279,9 @@ function refreshVisibility(){
   if(state.dining?.sourceSet?.has(rec)&&state.showFurniture)rec.mesh.visible=false;
   if(state.movedSofa?.sourceSet?.has(rec)&&state.showFurniture)rec.mesh.visible=false;
   if(state.stage3Kitchen?.sourceSet?.has(rec)&&state.stage3Kitchen.status().enabled)rec.mesh.visible=false;
+  const guid=rec.mesh.userData.ifc?.guid;
+  if(state.stage6WetAreas&&WET_ROOM_DISPLAY_SHEETS.has(guid))rec.mesh.visible=false;
+  if(state.showStairSafety&&state.stairSafety?.sourceVerified&&guid==='2uYz6qpmv6qvk3kenEI36o')rec.mesh.visible=false;
   if(rec.mesh.visible)count++;
  }
  if(state.decor)state.decor.group.visible=state.enhancedFurniture&&state.showFurniture;
@@ -617,6 +621,7 @@ function setupEnhancements(){
   doors:state.doorSystem?.doors??[],
   floorSampler:(x,z,datum)=>sampleGround(x,z,datum,.30,.48)
  });
+ state.solids.push(...state.stage6WetAreas.colliders);
  state.stage7StairsBalconiesLighting=createStage7StairsBalconiesLighting({
   scene,origin:state.origin,records:state.meshes,
   stairSystem:state.stairSafety,balconySystem:state.balconies

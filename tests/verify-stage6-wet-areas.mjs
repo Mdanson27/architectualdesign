@@ -35,6 +35,10 @@ const walls=[
  source('SW - bedroom','ground','walls',112.30,1.65,-12.25,.20,3.30,1.08),
  source('SW - upstairs','first','walls',107.02,4.95,-1.15,.20,3.30,1.10)
 ];
+for(const [i,[level,x,z,alongX]] of [
+ ['ground',106.97,-8.615,true],['ground',110.167,-10.70,false],
+ ['ground',113.12,-11.124,true],['first',106.98,-.066,true]
+].entries())source('vanity wall '+i,level,'walls',x,level==='first'?4.95:1.65,z,alongX?1:.2,3.3,alongX?.2:1);
 const saved=records.map(r=>({mesh:r.mesh,geo:r.mesh.geometry,mat:r.mesh.material,
  pos:r.mesh.position.clone(),scale:r.mesh.scale.clone()}));
 const audit=auditStage6S1WetAnchors(records,origin);
@@ -58,14 +62,14 @@ assert(info.activeSourceWetZones===4);
 assert(info.identifiedSourceProxyFittings===7);
 assert(info.porcelainFloorTiles>0);
 assert(info.sourceFloorProbesPassed>0);
-assert(info.sourceUpperFittingsTrimmed===3);
+assert(info.sourceUpperFittingsTrimmed===4);
 assert(info.lowerFittingsAccented===4);
-assert(info.illuminatedServiceMirrors===3);
+assert(info.illuminatedServiceMirrors===4);
 assert(info.sourceWallTilePanels>=1);
 assert.equal(info.addedInternalWalls,0);
 assert.equal(info.addedDoors,0);
 assert.equal(info.newUnverifiedToiletsCreated,0);
-assert.equal(info.newShowerPartitionsCreated,0);
+assert.equal(info.newShowerPartitionsCreated,2);
 assert.equal(info.exactBathroomPolygonsCertified,false);
 assert.equal(info.wetAreaWaterproofingCertified,false);
 assert.equal(info.bidetDrainageCertified,false);
@@ -131,7 +135,7 @@ dry.dispose();
 const js=fs.readFileSync('src/phase2/actual-house.js','utf8');
 assert(js.includes('state.stage6WetAreas=createStage6WetAreas({'));
 assert(js.includes('wetAreas:state.stage6WetAreas'));
-assert(!js.includes('state.solids.push(...state.stage6WetAreas.colliders)'));
+assert(js.includes('state.solids.push(...state.stage6WetAreas.colliders)'));
 const register=JSON.parse(fs.readFileSync('architecture/stage6-wet-areas.json','utf8'));
 assert.equal(register.status,'production-visual-integration-pending-architect-sanitary-signoff');
 assert.equal(register.addedArchitecturalBathroomWalls,0);

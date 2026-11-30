@@ -79,7 +79,7 @@ assert(status.bedroomRoomPolygonsCertified===false);
 assert(status.walkInClosetGeometryInvented===false);
 assert(status.maidProvisionalUntouched);
 assert(status.addedPartitionWalls===0&&status.addedDoors===0);
-assert(unit.colliders.length===1,'desk remains an obstacle, decorative lights do not');
+assert(unit.colliders.length===3,'desk, chair and shelving each have a collider');
 assert(probes.some(x=>x[2]===0)&&probes.some(x=>x[2]===3.3));
 for(const b of beds)assert(b.children.some(c=>c.name.startsWith('STAGE5_')));
 unit.root.traverse(o=>{

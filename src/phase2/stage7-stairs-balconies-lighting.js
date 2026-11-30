@@ -142,16 +142,37 @@ export function createStage7StairsBalconiesLighting({
   const c=box.getCenter(new THREE.Vector3());
   // Slim, tread-local nosing detailing only. No raised substitute stairs,
   // walking deck or structural tread bridges are created.
-  const x=box.max.x-.050,y=box.max.y+.005,z=c.z;
+  const forward=level==='ground'?1:-1;
+  const x=forward>0?box.max.x-.027:box.min.x+.027,y=box.max.y+.009,z=c.z;
+  baseMesh(grounds[level],'HONED_LIMESTONE_TREAD_FINISH',new THREE.BoxGeometry(dim.x-.008,.006,dim.z-.014),materials.plank,[c.x,box.max.y+.003,c.z]);
   const span=Math.min(1.30,dim.z-.115);
   rounded(grounds[level],'SOURCE_TREAD_NOSING',
    [.056,.012,span],.007,materials.nosing,[x,y,z]);
   stats.sourceTreadsEnhanced++;stats.stepEdgeTrimPieces++;
   const led=rounded(grounds[level],'2900K_RECESSED_STEP_STRIP',
    [.012,.009,span*.74],.003,materials.lightOn,
-   [x-.031,y-.002,z]);
+   [x+forward*.019,y-.001,z]);
   led.userData.lightLayer='accent';
   litMeshes.push(led);stats.sourceStepLEDs++;
+ }
+ // Page 34 gallery rises along the solid return wall. The stairwell window
+ // is on the end wall and remains unobstructed.
+ if(validStairs&&records.some(r=>r.mesh?.userData?.ifc?.guid==='1G8uCb1oz1FhRL$KVxTPln')){
+  const frame=mat(0x514234,.66),paper=mat(0xeee3ca,.91),ink=mat(0x766655,.93);
+  Object.assign(materials,{frame,paper,ink});
+  for(const [i,[wx,wy,w,h]] of [[108.17,3.54,.36,.48],[108.65,3.78,.40,.51],[109.14,4.01,.39,.46],[109.61,4.27,.35,.50],[109.11,4.53,.30,.38]].entries()){
+   const x=wx-originX,z=-8.467-originZ;
+   baseMesh(grounds.first,'GALLERY_FRAME',new THREE.BoxGeometry(w,h,.027),frame,[x,wy,z]);
+   baseMesh(grounds.first,'GALLERY_MAT',new THREE.BoxGeometry(w-.032,h-.032,.006),paper,[x,wy,z+.017]);
+   const outline=[];
+   for(let k=0;k<=26;k++){
+    const t=k/26;
+    outline.push(new THREE.Vector3(x+(t-.5)*w*.64,wy+(Math.sin(t*5+i)*.065+Math.cos(t*8+i)*.035),z+.023));
+   }
+   const curve=new THREE.CatmullRomCurve3(outline);
+   baseMesh(grounds.first,'FRAMED_LANDSCAPE_LINE',new THREE.TubeGeometry(curve,26,.004,5,false),ink,[0,0,0]);
+   baseMesh(grounds.first,'PRINT_SUN',new THREE.CircleGeometry(.032,16),ink,[x+w*.16,wy+h*.19,z+.022]);
+  }
  }
  const verified=new Map((balconySystem?.summary?.balconies??[])
   .filter(x=>x.verified&&x.sourceSlabCount>0&&

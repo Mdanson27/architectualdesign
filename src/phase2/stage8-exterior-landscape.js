@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {buildParkingShade} from './phase17-parking.js';
 
 /**
  * Stage 8 — one production compound, never a separate landscaping preview.
@@ -73,14 +74,16 @@ export function createStage8ExteriorLandscape({
  const gardens=new THREE.Group();gardens.name='STAGE8_LANDSCAPING';root.add(gardens);
  const lighting=new THREE.Group();lighting.name='STAGE8_EXTERIOR_LIGHTS';root.add(lighting);
  const materials={
-  grassA:C(0x6d9364,.98),grassB:C(0x7b9d6e,.98),
+  canopySteel:C(0xc4bba9,.43,.48),canopyFabric:C(0xd4b98b,.9),
+  grate:C(0x66706d,.38,.64),drainBed:C(0x303532,.95),grassA:C(0x6d9364,.98),grassB:C(0x7b9d6e,.98),
   mulch:C(0x685b4d,.96),pebbles:C(0xb6a99a,.95),
   edging:C(0xc1b7a4,.79),leaves:C(0x54785b,.93),
-  brightLeaves:C(0x70956c,.93),flowers:C(0xcbb797,.92),
+  brightLeaves:C(0x70956c,.93),flowers:C(0xb94369,.91),blossom:C(0xe8d2ad,.91),
   bollard:C(0x4b5551,.45,.33),brass:C(0xbba57e,.36,.62),
   lens:C(0xf6ebd7,.52,0,0xffd5a1),
   marker:C(0xf4efdf,.66)
  };
+ materials.wallWash=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
  const stats={mownLawnBands:0,shrubClusters:0,shrubStems:0,
   decorativeGravelStrips:0,parkingMarkers:0,
   pathwayBollards:0,palmUplights:0,gatePillarLights:0,
@@ -131,6 +134,16 @@ export function createStage8ExteriorLandscape({
   l.position.set(x,y,z);l.castShadow=false;lighting.add(l);
   lightSources.push(l);stats.lightSources++;return l;
  }
+ materials.canopyFabric.side=THREE.DoubleSide;
+ const canopy=buildParkingShade({grounds,bays,base,make,register,materials});
+ // A flush slot grate on the court edge leaves the vehicle surface level.
+ const run=parking.z1-parking.z0-.7,channelX=parking.x0+.16;
+ plane(grounds,'COURT_CHANNEL',.14,run,channelX,(parking.z0+parking.z1)/2,materials.drainBed,base+.043);
+ const count=Math.floor(run/.065);
+ const bars=new THREE.InstancedMesh(new THREE.BoxGeometry(.132,.008,.033),materials.grate,count);
+ bars.name='STAGE8_SLOTTED_CHANNEL_GRATE';bars.userData={stage8:true,sourceGeometryUnmodified:true,clientApproved:false};
+ for(let i=0;i<count;i++)bars.setMatrixAt(i,new THREE.Matrix4().makeTranslation(channelX,base+.048,parking.z0+.38+i*.065));
+ grounds.add(bars);
  // Keep the broad front/north lawn visibly textured, but don't carpet over
  // the driveway or source house with another fake land surface.
  for(let i=0;i<10;i++){
@@ -182,6 +195,34 @@ export function createStage8ExteriorLandscape({
     k%2?materials.brightLeaves:materials.leaves,px,.24+(k%2)*.06,pz)
     .scale.set(1,.74,.83);
    stats.shrubStems++;
+  }
+  // Flowering clusters and individual leaves share two instanced draws per bed.
+  const leaves=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,4),materials.brightLeaves,36);
+  const flowers=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.038,0),stats.shrubClusters%2?materials.flowers:materials.blossom,18);
+  const transform=new THREE.Object3D();
+  for(let n=0;n<36;n++){
+   const a=n*2.39996,r=.31*Math.sqrt((n+.5)/36);
+   transform.position.set(r*Math.cos(a),.28+.17*(1-r/.36),r*Math.sin(a));
+   transform.scale.set(.116,.034,.052);transform.rotation.set(.42,a,.24);transform.updateMatrix();leaves.setMatrixAt(n,transform.matrix);
+   if(n%2===0){
+    transform.position.y+=.049;transform.scale.setScalar(1);transform.updateMatrix();flowers.setMatrixAt(n/2,transform.matrix);
+   }
+  }
+  for(const [mesh,name] of [[leaves,'GARDEN_LEAVES'],[flowers,'FLOWERING_BORDER']]){
+   mesh.name='STAGE8_'+name;mesh.userData={...bed.userData};g.add(mesh);
+  }
+  if(z<zTop+1.6){
+   make(lighting,'BOUNDARY_WASH_FIXTURE',new THREE.CylinderGeometry(.065,.074,.09,10),materials.bollard,x,base+.07,zTop+.26);
+   make(lighting,'BOUNDARY_WASH_LENS',new THREE.CylinderGeometry(.052,.052,.012,10),materials.lens,x,base+.12,zTop+.26);
+   const wash=new THREE.PlaneGeometry(.97,.98,12,12);
+   const pos=wash.getAttribute('position'),colour=[];
+   for(let n=0;n<pos.count;n++){
+    const h=pos.getY(n)+.49,u=pos.getX(n)/(.09+.42*h);
+    const fall=Math.pow(Math.max(0,1-u*u),2)*(1-h)**1.55;
+    colour.push(fall,fall*.68,fall*.32);
+   }
+   wash.setAttribute('color',new THREE.Float32BufferAttribute(colour,3));
+   make(lighting,'WARM_BOUNDARY_WASH',wash,materials.wallWash,x,base+.60,zTop+.104);
   }
   // No invasive-root claim can be certified from a decorative 3D asset.
   bed.userData.rootDesign='provisional-shallow-root-planting-zone';
@@ -252,6 +293,7 @@ export function createStage8ExteriorLandscape({
   // The landscaping is part of the production exterior, not affected by
   // indoor "details" toggle; lights respond to house/day-night controls.
   const on=lightsEnabled&&accentEnabled;
+  materials.wallWash.opacity=on?(night?.67:.06):0;
   materials.lens.emissiveIntensity=on?(night?1.30:.35):0;
   for(const l of lightSources)l.intensity=on?(night?1.75:.27):0;
   return status();
@@ -269,7 +311,7 @@ export function createStage8ExteriorLandscape({
    pavedPercentage:site.summary.totalPavingOutdoorCoverage,
    lawnPercentage:site.summary.lawnOutdoorCoverageApprox,
    preservedPalms:site.summary.palmTreesPreserved,
-   builtNewBoundaryWalls:0,movedOriginalGate:false,addedParkingShadeCanopy:false,
+   builtNewBoundaryWalls:0,movedOriginalGate:false,addedParkingShadeCanopy:Boolean(canopy),...canopy,linearGrateMetres:run,
    addedSurfaceDrainagePipework:false,engineeredSiteFalls:false,
    designedLightingTemperatureKelvin:2900,
    night,lightsEnabled,accentLayerEnabled:accentEnabled,
