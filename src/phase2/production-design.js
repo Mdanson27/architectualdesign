@@ -66,7 +66,7 @@ export function activateIntegratedHouseDesign({surfaces,kitchen,livingDining,bed
     stage8.preservedPalms!==3||
     stage8.lawnPercentage<=50||
     stage8.builtNewBoundaryWalls!==0||stage8.movedOriginalGate||
-    stage8.addedParkingShadeCanopy||stage8.addedSurfaceDrainagePipework))
+    !stage8.addedParkingShadeCanopy||stage8.coveredParkingBays!==3||stage8.addedSurfaceDrainagePipework))
   throw Error('Stage 8 must preserve approved S1 gate, parking, driveway and majority lawn');
  if(!finishes.enhancedRooms)throw Error('No source-backed room finishes available');
  // If the source kitchen slab is absent, do NOT invent one just to satisfy a

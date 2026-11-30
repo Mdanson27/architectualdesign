@@ -31,6 +31,7 @@ function post(parent,anchor,height,tag){
  cap.position.copy(anchor).add(V(0,height-.004,0));cap.name='SAFE_RAIL_POST_CAP';
  parent.add(cap);
 }
+const glass=new THREE.MeshStandardMaterial({color:0xb5d1cc,roughness:.16,metalness:.12,transparent:true,opacity:.19,depthWrite:false,side:THREE.DoubleSide});
 function interpolate(a,b,t){
  const foot=THREE.MathUtils.lerp(a.y,b.y,t);
  return V(THREE.MathUtils.lerp(a.x,b.x,t),foot,THREE.MathUtils.lerp(a.z,b.z,t));
@@ -43,14 +44,12 @@ function addGuard(parent,points,label,height=1.05){
   const a=points[i],b=points[i+1],dist=distanceXZ(a,b);
   if(dist<.008)continue;
   cylinder(parent,anchor(a,height),anchor(b,height),.032,timber,'CONTINUOUS_HANDRAIL_'+label,12);
-  cylinder(parent,anchor(a,.52),anchor(b,.52),.013,metal,'MID_GUARD_RAIL_'+label,8);
-  const segments=Math.max(1,Math.ceil(dist/.145));
-  for(let j=0;j<=segments;j++){
-   if(i>0&&j===0)continue;
-   const q=interpolate(a,b,j/segments);
-   // Guard infill follows the slope and is anchored at tread/landing elevations.
-   cylinder(parent,anchor(q,.035),anchor(q,height-.045),.0105,metal,'VERTICAL_GUARD_BALUSTER_'+label,7);
-  }
+  const start=interpolate(a,b,.008/dist),end=interpolate(a,b,1-.008/dist);
+  const corners=[anchor(start,.055),anchor(end,.055),anchor(end,height-.035),anchor(start,height-.035)];
+  const pane=new THREE.BufferGeometry().setFromPoints(corners);
+  pane.setIndex([0,1,2,0,2,3]);pane.computeVertexNormals();
+  const panel=new THREE.Mesh(pane,glass);
+  panel.name='CLEAR_GLASS_GUARD_'+label;parent.add(panel);
   colliders.push({a:a.clone(),b:b.clone(),label,walkHeightMin:Math.min(a.y,b.y),walkHeightMax:Math.max(a.y,b.y)});
  }
  for(let i=0;i<points.length;i++){

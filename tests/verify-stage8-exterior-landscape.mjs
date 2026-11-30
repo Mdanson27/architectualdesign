@@ -48,11 +48,19 @@ assert.equal(data.palmUplights,3);
 assert.equal(data.gatePillarLights,2);
 assert.equal(data.lightSources,
  data.pathwayBollards+data.palmUplights+data.gatePillarLights);
-assert.equal(data.addedWalkBlockers,data.shrubClusters+data.pathwayBollards);
+assert.equal(data.addedWalkBlockers,data.shrubClusters+data.pathwayBollards+2);
 assert(data.lightsCurrentlyOn===data.lightSources);
 assert(data.lightSources>=8&&data.lightSources<=11);
 assert(data.builtNewBoundaryWalls===0&&!data.movedOriginalGate);
-assert(!data.addedParkingShadeCanopy&&!data.addedSurfaceDrainagePipework);
+assert.equal(data.canopyMasts,2);
+assert.equal(data.coveredParkingBays,3);
+assert(data.canopyDepthMetres>=5);
+for(const [x,z] of data.supportCenters){
+ assert(x<site.access.designatedBays.x0||x>site.access.designatedBays.x1);
+ assert(z<site.access.designatedBays.z0);
+ assert(x<site.access.driveway.x0||x>site.access.driveway.x1);
+}
+assert(data.addedParkingShadeCanopy&&!data.addedSurfaceDrainagePipework);
 assert(!data.engineeredSiteFalls&&!data.drainageApproved);
 assert(!data.siteSurveyApproved&&!data.electricalApproved&&!data.clientApproved);
 assert(site.root.children.includes(stage8.root));

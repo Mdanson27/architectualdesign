@@ -47,7 +47,7 @@ function mats(){
   taupe:make(0xa9988b,.92),linen:make(0xf2ece2,1),
   green:make(0x7b8c79,.92),brass:make(0xbc9c69,.35,.7),
   stone:make(0xc2b6a7,.84),rug:make(0xc3b7a5,1),
-  dark:make(0x6c5549,.7),glass:make(0xb8c5bc,.28,.31),
+  graphite:make(0x393735,.64),espresso:make(0x392d27,.62),dark:make(0x6c5549,.7),glass:make(0xb8c5bc,.28,.31),
   led:make(0xffefca,.45,0,0xffd49a)
  };
 }
@@ -263,14 +263,14 @@ export function createStage5BedroomsStudy({
  // and with no source doors, furnishings, bed, or windows in its footprint.
  const id='F-READING';
  const studyProposals=[
-  [107.18,-4.47],[107.54,-4.52],[108.10,-4.58],[108.66,-4.43],
+  [107.77,-4.51],[107.18,-4.47],[107.54,-4.52],[108.10,-4.58],[108.66,-4.43],
   [108.95,-4.48],[107.75,-4.07],[108.38,-4.06]
  ];
  let spot=null;
  for(const [x,z] of studyProposals){
   const f=floor(id,x,z,.64);
   if(f===null||nearestDoor(x,z,'first'))continue;
-  const footprint=rect(x,z,1.15,.53,f+.08,.98);
+  const footprint=rect(x,z,1.50,.72,f+.08,.98);
   if(!vacantBox(id,footprint,[],.27))continue;
   // Ensure source floor also exists at both desk outer corners.
   if(floor(id,x-.5,z-.2,.08)===null||floor(id,x+.5,z+.2,.08)===null)
@@ -281,28 +281,49 @@ export function createStage5BedroomsStudy({
   const {x,z,f}=spot,g=groups[id];
   const desk=new THREE.Group();desk.name='STAGE5_READING_WALL_SIDE_DESK';
   desk.position.set(...loc(x,f,z));g.add(desk);
-  const deskAsset=fittedAsset('fluted-writing-desk',[-.575,0,-.265],[.575,.7775,.265]);
-  for(const m of [...deskAsset.children]){visual(m,m.userData.component);m.userData.phase14Asset='fluted-writing-desk';desk.add(m);}
+  const deskAsset=fittedAsset('fluted-writing-desk',[-.75,0,-.35],[.75,.775,.35]);
+  for(const m of [...deskAsset.children]){visual(m,m.userData.component);m.material=material.espresso;m.userData.phase14Asset='fluted-writing-desk';desk.add(m);}
   desk.userData.phase14Asset='fluted-writing-desk';
   studyDesk++;
-  // Slender shelving rises from desk's own supports, not a new wall,
-  // and stays entirely within its safe verified footprint.
-  for(let i=0;i<3;i++){
-   round(desk,'reading-shelf',[1.08,.035,.18],.008,
-    material.cream,0,1.14+i*.29,-.16);
-   studyShelves++;
+  function obstacle(node){
+   node.updateWorldMatrix(true,true);
+   colliders.push({mesh:node.children.find(c=>c.isMesh),box:new THREE.Box3().setFromObject(node),category:'furniture',layer:{level:'first',name:'Reading room'}});
   }
-  round(desk,'reading-task-led',[.53,.012,.022],.005,
-   material.led,0,1.68,-.17);
-  const task=new THREE.PointLight(0xffefd9,0,1.85,2);
-  task.position.set(0,1.59,.01);task.castShadow=false;desk.add(task);
+  obstacle(desk);
+  // Lower storage doors and three open shelves on the solid south wall.
+  const shelf=new THREE.Group();shelf.name='STUDY_GRAPHITE_BOOKCASE';
+  shelf.position.set(...loc(107.78,f,-3.148));g.add(shelf);
+  round(shelf,'cabinet-back',[2.38,2.20,.025],.005,material.graphite,0,1.13,.151);
+  round(shelf,'concealed-base-storage',[2.38,.57,.31],.01,material.graphite,0,.325,0);
+  for(const x of [-.89,-.30,.30,.89])round(shelf,'cabinet-door',[.573,.49,.025],.006,material.dark,x,.33,-.159);
+  for(const x of [-1.18,-.395,.395,1.18])round(shelf,'case-upright',[.034,1.66,.33],.005,material.graphite,x,1.42,0);
+  for(const y of [.64,1.16,1.69]){
+   round(shelf,'open-shelf',[2.38,.043,.34],.006,material.graphite,0,y,0);studyShelves++;
+   round(shelf,'diffused-task-strip',[2.22,.009,.016],.002,material.led,0,y-.025,-.123);
+  }
+  round(shelf,'case-crown',[2.38,.045,.34],.006,material.graphite,0,2.25,0);
+  for(const [x,y,n] of [[-.95,.667,5],[.09,1.189,4],[.66,1.717,3]]){
+   for(let j=0;j<n;j++)round(shelf,'book-spine',[.047,.20+.024*(j%3),.13],.003,[material.cream,material.taupe,material.walnut][j%3],x+j*.052,y+.10+.012*(j%3),-.035);
+  }
+  for(const [x,y] of [[.8,.67],[-.67,1.716]]){
+   const vase=fittedAsset('decorative-vase',[-.075,0,-.075],[.075,.24,.075]);
+   vase.traverse(m=>{if(m.isMesh)visual(m,m.userData.component)});vase.position.set(x,y,0);shelf.add(vase);
+  }
+  obstacle(shelf);
+  const chair=new THREE.Group();chair.name='READING_IVORY_TASK_CHAIR';
+  chair.position.set(...loc(x,f,z+.68));g.add(chair);
+  round(chair,'ivory-upholstered-seat',[.47,.10,.43],.045,material.linen,0,.46,0);
+  const back=round(chair,'tall-padded-desk-back',[.46,.51,.085],.039,material.linen,0,.73,.19);back.rotation.x=.10;
+  cylinder(chair,'swivel-column',.032,.30,material.graphite,0,.27,0);
+  for(let j=0;j<5;j++){
+   const ang=j*Math.PI*2/5;
+   round(chair,'swivel-spoke',[.038,.026,.21],.008,material.graphite,.098*Math.sin(ang),.10,.098*Math.cos(ang),ang);
+   cylinder(chair,'caster',.038,.045,material.graphite,.195*Math.sin(ang),.060,.195*Math.cos(ang));
+  }
+  obstacle(chair);studyChair++;
+  const task=new THREE.PointLight(0xffeedc,0,2.6,2);
+  task.position.set(0,1.6,-.32);task.castShadow=false;shelf.add(task);
   lights.push({light:task,level:'first',type:'task',room:id});
-  // Proper first-person obstacle: table only, not lamps/near-floor rug.
-  desk.updateWorldMatrix(true,true);
-  colliders.push({
-   mesh:desk.children[0],box:new THREE.Box3().setFromObject(desk),
-   category:'furniture',layer:{level:'first',name:'Stage 5 reading furniture'}
-  });
   roomResults[id]=1;
  }else skips.study='Reading room floor or safe desk approach unverified; no fake desk placed';
  let on=true,night=false,lightsOn=true,layers={ambient:true,task:true,accent:true};
