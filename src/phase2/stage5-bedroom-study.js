@@ -281,9 +281,19 @@ export function createStage5BedroomsStudy({
   const {x,z,f}=spot,g=groups[id];
   const desk=new THREE.Group();desk.name='STAGE5_READING_WALL_SIDE_DESK';
   desk.position.set(...loc(x,f,z));g.add(desk);
-  const deskAsset=fittedAsset('fluted-writing-desk',[-.75,0,-.35],[.75,.775,.35]);
-  for(const m of [...deskAsset.children]){visual(m,m.userData.component);m.material=material.espresso;m.userData.phase14Asset='fluted-writing-desk';desk.add(m);}
-  desk.userData.phase14Asset='fluted-writing-desk';
+  round(desk,'walnut-writing-top',[1.50,.055,.70],.012,material.walnut,0,.7475,0);
+  for(const sx of [-.69,.69]){
+   for(const sz of [-.27,.27])round(desk,'open-frame-desk-leg',[.049,.72,.045],.006,material.espresso,sx,.36,sz);
+   round(desk,'open-frame-foot',[.049,.035,.585],.005,material.espresso,sx,.023,0);
+  }
+  round(desk,'writing-pad',[.42,.009,.29],.007,material.espresso,-.14,.781,0);
+  round(desk,'laptop-base',[.33,.015,.23],.006,material.graphite,.24,.786,.03);
+  const lid=round(desk,'laptop-display',[.33,.209,.011],.005,material.dark,.24,.887,-.096);lid.rotation.x=-.12;
+  cylinder(desk,'brass-lamp-foot',.089,.025,material.brass,-.54,.789,.14);
+  cylinder(desk,'lamp-stem',.012,.29,material.brass,-.54,.94,.14);
+  piece(desk,'brass-dome-shade',new THREE.SphereGeometry(.128,24,10,0,Math.PI*2,0,Math.PI/2),material.brass,-.54,1.085,.14);
+  if([[-1,-1],[-1,1],[1,-1],[1,1]].every(([dx,dz])=>floor(id,x+dx*.94,z+dz*.65,.02)!==null))
+   addRug(id,x,z,1.88,1.30,f);
   studyDesk++;
   function obstacle(node){
    node.updateWorldMatrix(true,true);
@@ -291,17 +301,20 @@ export function createStage5BedroomsStudy({
   }
   obstacle(desk);
   // Lower storage doors and three open shelves on the solid south wall.
-  const shelf=new THREE.Group();shelf.name='STUDY_GRAPHITE_BOOKCASE';
+  const shelf=new THREE.Group();shelf.name='STUDY_IVORY_BOOKCASE';
   shelf.position.set(...loc(107.78,f,-3.148));g.add(shelf);
-  round(shelf,'cabinet-back',[2.38,2.20,.025],.005,material.graphite,0,1.13,.151);
-  round(shelf,'concealed-base-storage',[2.38,.57,.31],.01,material.graphite,0,.325,0);
-  for(const x of [-.89,-.30,.30,.89])round(shelf,'cabinet-door',[.573,.49,.025],.006,material.dark,x,.33,-.159);
-  for(const x of [-1.18,-.395,.395,1.18])round(shelf,'case-upright',[.034,1.66,.33],.005,material.graphite,x,1.42,0);
+  round(shelf,'cabinet-back',[2.38,2.20,.025],.005,material.cream,0,1.13,.151);
+  round(shelf,'concealed-base-storage',[2.38,.57,.31],.01,material.cream,0,.325,0);
+  for(const [i,x] of [-.89,-.30,.30,.89].entries()){
+   round(shelf,'cabinet-door',[.573,.49,.025],.006,material.cream,x,.33,-.159);
+   round(shelf,'cabinet-brass-pull',[.014,.115,.020],.003,material.brass,x+(i%2?-.22:.22),.46,-.178);
+  }
+  for(const x of [-1.18,-.395,.395,1.18])round(shelf,'case-upright',[.034,1.66,.33],.005,material.cream,x,1.42,0);
   for(const y of [.64,1.16,1.69]){
-   round(shelf,'open-shelf',[2.38,.043,.34],.006,material.graphite,0,y,0);studyShelves++;
+   round(shelf,'open-shelf',[2.38,.043,.34],.006,material.cream,0,y,0);studyShelves++;
    round(shelf,'diffused-task-strip',[2.22,.009,.016],.002,material.led,0,y-.025,-.123);
   }
-  round(shelf,'case-crown',[2.38,.045,.34],.006,material.graphite,0,2.25,0);
+  round(shelf,'case-crown',[2.38,.045,.34],.006,material.cream,0,2.25,0);
   for(const [x,y,n] of [[-.95,.667,5],[.09,1.189,4],[.66,1.717,3]]){
    for(let j=0;j<n;j++)round(shelf,'book-spine',[.047,.20+.024*(j%3),.13],.003,[material.cream,material.taupe,material.walnut][j%3],x+j*.052,y+.10+.012*(j%3),-.035);
   }

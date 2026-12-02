@@ -33,21 +33,17 @@ export function createPhase15Light(id,{detail='high',ceilingHeight=DINING_LIGHT1
   const l=new THREE.SpotLight(zone==='dining'?0xffbd78:0xffc68e,0,5,angle,.65,2);l.name=name;l.position.set(x,y,z);l.target.position.set(...target);l.castShadow=false;l.userData.nominalIntensity=power;g.add(l,l.target);lights.push(l);return l;
  }
  if(id==='folded-glass-chandelier'){
-  // P17 lower reference: round brass canopy, several separate folded
-  // translucent glass leaves, each supported by its own cable.
-  cyl('round-brass-ceiling-canopy',.26,.26,.038,brass,0,-.019,0);
-  const positions=[[-.19,-.42,-.13],[.18,-.47,.11],[.02,-.56,-.15],[-.13,-.68,.13],[.13,-.75,-.03],[0,-.85,.02]];
-  for(const [i,[x,y,z]] of positions.entries()){
-   tube('individual-suspension-wire',[[x*.65,-.038,z*.65],[x*.82,(y+.11)*.55,z*.82],[x,y+.12,z]],.0025,cable);
-   const leaf=new THREE.Group();leaf.name='FOLDED_GLASS_LEAF_'+(i+1);leaf.position.set(x,y,z);leaf.rotation.y=i*1.1;g.add(leaf);
-   const n=high?38:16,k=high?20:8,p=[],uv=[],ix=[];
-   for(let j=0;j<=k;j++)for(let q=0;q<=n;q++){
-    const u=q/n,v=j/k,edge=Math.sin(Math.PI*u),xx=(u-.5)*.36,zz=(v-.5)*.23*(.35+.65*edge),yy=.07*Math.sin(u*Math.PI*2+.7)+.075*Math.cos(v*Math.PI*2)*edge+.025*Math.sin(u*13+v*5);
-    p.push(xx,yy,zz);uv.push(u,v);
+  cyl('brass ceiling rose',.09,.10,.04,brass,0,-.02,0);
+  cyl('central suspension',.012,.012,.36,brass,0,-.21,0);
+  const opal=glow('warm opal glass');
+  const disc=new THREE.SphereGeometry(1,high?24:14,high?16:10);
+  for(const [tier,[radius,count,y]] of [[.32,12,-.42],[.24,10,-.55],[.13,7,-.66]].entries()){
+   cyl('tier support',radius,radius,.016,brass,0,y+.034,0);
+   for(let i=0;i<count;i++){
+    const angle=(i+.45*tier)*2*Math.PI/count;
+    const petal=mesh('overlapping opal disc',disc,opal,radius*Math.sin(angle),y,radius*Math.cos(angle));
+    petal.scale.set(.097,.112,.028);petal.rotation.y=angle;petal.rotateX(.22);
    }
-   for(let j=0;j<k;j++)for(let q=0;q<n;q++){const a=j*(n+1)+q,b=a+n+1;ix.push(a,b,a+1,b,b+1,a+1);}
-   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();
-   mesh('sculptural-folded-glass',geo,glass,0,0,0,leaf);tube('leaf-brass-mount',[[0,.12,0],[0,.04,0]],.009,brass,leaf);bulb('glass-leaf-light-source',0,.025,0,.018,leaf);
   }
   point('chandelier-ambient',0,-.53,0,55);
  }

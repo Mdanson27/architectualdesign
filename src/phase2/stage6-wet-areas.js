@@ -108,6 +108,9 @@ export function createStage6WetAreas({
  const root=new THREE.Group();root.name='STAGE6_SOURCE_S1_WET_AREA_FINISHES';
  root.userData={stage6:true,productionIntegrated:true};scene.add(root);
  const materials={
+  bronze:new THREE.MeshStandardMaterial({color:0x544535,metalness:.45}),
+  amber:new THREE.MeshStandardMaterial({color:0x6b4228,roughness:.28}),
+  walnut:new THREE.MeshStandardMaterial({color:0x8b6348,roughness:.6}),
   concrete:new THREE.MeshStandardMaterial({color:0xc7b9a4,roughness:.92}),
   screen:new THREE.MeshStandardMaterial({color:0xa9c5bf,roughness:.12,transparent:true,opacity:.25,depthWrite:false}),
   mirror:new THREE.MeshStandardMaterial({color:0xc5cecc,roughness:.18,metalness:.48}),
@@ -234,9 +237,9 @@ export function createStage6WetAreas({
   zstat.vanityShelfDetails=Number(Boolean(fitting));
   if(fitting){
    lights.push({light:fitting.light,level:zone.level,zone:zone.id});
-   vanityAccents++;taskLights++;mirrorTrim++;zstat.mirrorFrames++;
+   vanityAccents++;taskLights++;mirrorTrim+=fitting.stations;zstat.mirrorFrames=fitting.stations;
    zstat.mount=fitting.mount;zstat.separator=fitting.screen;
-   zstat.showerGlassCreated=Number(fitting.screen==='STAGE6_CLEAR_SHOWER_RETURN');
+   zstat.showerGlassCreated=Number(['STAGE6_CLEAR_SHOWER_RETURN','STAGE6_MASTER_GLASS_SHOWER_RETURN'].includes(fitting.screen));
   }
  }
  let floor='all',walk=false,furnitureVisible=true,lightsOn=true,night=false,taskLayer=true;

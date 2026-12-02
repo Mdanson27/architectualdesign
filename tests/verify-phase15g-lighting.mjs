@@ -16,9 +16,11 @@ for(const id of Object.keys(LIGHT15)){
   if(g.userData.anchor==='ceiling')near(s.max[1],0);
   if(g.userData.anchor==='floor'||g.userData.anchor==='tabletop')near(s.min[1],0);
   if(id==='folded-glass-chandelier'){
-   assert.equal(g.children.filter(o=>o.name.startsWith('FOLDED_GLASS_LEAF_')).length,6);
-   assert.equal(g.children.filter(o=>o.name==='individual-suspension-wire').length,6);
-   for(const o of g.children.filter(o=>o.name.startsWith('FOLDED_GLASS_LEAF_'))){assert(o.getObjectByName('sculptural-folded-glass').material.transparent);assert(o.getObjectByName('leaf-brass-mount'));assert(o.getObjectByName('glass-leaf-light-source'));}
+   const discs=g.children.filter(o=>o.name==='overlapping opal disc');
+   assert.equal(discs.length,29);
+   assert.equal(new Set(discs.map(o=>o.position.y)).size,3);
+   assert.equal(g.children.filter(o=>o.name==='tier support').length,3);
+   assert(discs.every(o=>g.userData.emitters.includes(o.material)&&o.scale.z<o.scale.x));
   }
   if(id==='dining-pendant-cluster'){
    const drops=g.children.filter(o=>o.name.startsWith('DINING_DROP_'));assert.equal(drops.length,4);

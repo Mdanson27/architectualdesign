@@ -172,10 +172,10 @@ try{
  const phase15=await evaluate('window.__AutoMindsQA.phase15Status?.()??null');
  if(phase15){
   console.log('PHASE15H_LIVE_INTEGRATION',JSON.stringify(phase15));
-  if(!phase15.defaultOn||!phase15.rooms['G-SITTING'].installed||!phase15.rooms['G-DINING'].installed||phase15.visibleLegacy!==0||phase15.sourceCount<3||phase15.orientation.length!==8||phase15.orientation.some(o=>o.dot<.999)||phase15.colliders<12)
+  if(!phase15.defaultOn||!phase15.rooms['G-SITTING'].installed||!phase15.rooms['G-DINING'].installed||phase15.visibleLegacy!==0||phase15.sourceCount<3||phase15.orientation.length!==9||phase15.orientation.some(o=>o.dot<.999)||phase15.colliders<12)
    throw Error('Phase 15H mandatory room replacement or orientation gate: '+JSON.stringify(phase15));
   const ids=phase15.placed.map(p=>p.id);
-  for(const id of ['main-sofa','rest-sofa','paired-coffee-tables','six-seat-set','living-contour-rug','dining-woven-rug','dining-pendant-cluster'])if(!ids.includes(id))throw Error('Missing installed Phase 15H asset: '+id);
+  for(const id of ['main-sofa','entertainment-wall','rest-sofa','paired-coffee-tables','six-seat-set','living-contour-rug','dining-woven-rug','dining-pendant-cluster'])if(!ids.includes(id))throw Error('Missing installed Phase 15H asset: '+id);
   if(ids.filter(id=>id==='accent-chair').length!==2)throw Error('Expected two installed accent chairs');
   report.phase15h=phase15;
  }
@@ -242,7 +242,7 @@ try{
     !stage6Initial.sourceDoorCollidersPreserved||
     !stage6Initial.sourceWallCollidersPreserved||
     stage6Initial.addedInternalWalls!==0||stage6Initial.addedDoors!==0||
-    stage6Initial.newShowerPartitionsCreated!==2||stage6Initial.illuminatedServiceMirrors!==6||
+    stage6Initial.newShowerPartitionsCreated!==3||stage6Initial.illuminatedServiceMirrors!==6||
     stage6Initial.newUnverifiedToiletsCreated!==0||
     stage6Initial.exactBathroomPolygonsCertified||
     !integratedStart.stage6WetAreasIntegrated||

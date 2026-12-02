@@ -1,3 +1,4 @@
+import {olive,claret,blue,teal,landscapeMaterial} from './clara-finishes.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -79,13 +80,20 @@ function relief(g,w,z,high){
 }
 export function makeBed(room,{high=true}={}){
   const g=new T.Group(),{width:w,length:l}=room, back=-l/2;
-  block(g,'recessed shadow plinth',finish.wood,0,.085,0,w-.16,.17,l-.17,.05);
-  block(g,'low upholstered rail',finish.taupe,0,.225,0,w,.27,l,.115);
+  const maid=room.id==='G-MAID',guest=room.id==='G-BEDROOM';
+  if(maid){
+    for(const sx of [-1,1])for(const sz of [-1,1])
+      block(g,'walnut bed foot',finish.wood,sx*(w/2-.085),.103,sz*(l/2-.10),.068,.206,.072,.012);
+    block(g,'walnut bed rail',finish.wood,0,.245,0,w,.205,l,.025);
+  }else{
+    block(g,'recessed shadow plinth',finish.wood,0,.085,0,w-.16,.17,l-.17,.05);
+    block(g,'low upholstered rail',guest?finish.linen:finish.taupe,0,.225,0,w,.27,l,.115);
+  }
   block(g,'piped mattress',finish.linen,0,.451,.015,w-.055,.28,l-.08,.10);
   const span=w*.97, count=w<1.2?1:2;
   for(let i=0;i<count;i++){
     const x=(i+.5-count/2)*span/count;
-    block(g,'split padded headboard',finish.taupe,x,.83,back-.02,span/count-.016,.78,.14,.063);
+    block(g,maid?'walnut headboard':'split padded headboard',maid?finish.wood:guest?finish.linen:finish.taupe,x,.83,back-.02,span/count-.016,.78,.14,maid?.016:.063);
     const pillow=cushion(g,'plump cotton pillow',finish.white,x,.675,back+.35,span/count*.92,.245,.45,high);
     pillow.rotation.x=-.14;pillow.rotation.y=i?.027:-.036;
   }
@@ -102,10 +110,22 @@ export function makeBed(room,{high=true}={}){
   }
   surface(g,'draped ivory duvet',finish.white,high?48:30,high?32:20,
     (u,v)=>cloth(u,start+v*(end-start),0));
-  surface(g,'folded cocoa runner',finish.throw,high?48:30,12,
+  surface(g,guest||maid?'olive bed runner':'folded cocoa runner',guest||maid?olive:finish.throw,high?48:30,12,
     (u,v)=>cloth(u,l*(.17+v*.18),.015+.009*Math.exp(-Math.pow((v-.10)*10,2))));
   const wallWidth=room.id==='F-MASTER'?2.08:room.id==='G-BEDROOM'?1.60:room.id==='F-BEDROOM-3'?1.67:Math.max(w+.35,1.7);
   const wallZ=back-(room.id==='F-BEDROOM-3'?.062:.107);
+  if(guest||maid){
+    if(guest)surface(g,'burgundy folded runner',claret,high?48:30,10,(u,v)=>cloth(u,l*(.31+v*.09),.030));
+    const accent=cushion(g,'olive accent pillow',olive,0,.77,back+.48,w*.38,.33,.16,high);
+    accent.rotation.x=-.15;
+    if(guest)cushion(g,'burgundy accent pillow',claret,w*.21,.72,back+.54,.31,.26,.14,high);
+    block(g,'painted headboard wall panel',maid?blue:olive,0,1.40,wallZ,wallWidth,2.68,.021);
+    block(g,'landscape brass frame',finish.brass,0,1.86,wallZ+.033,.89,.60,.035);
+    block(g,'ivory picture mount',finish.white,0,1.86,wallZ+.055,.86,.57,.012);
+    const print=new T.Mesh(new T.PlaneGeometry(.77,.475),landscapeMaterial(maid?'blue':'olive'));
+    print.position.set(0,1.86,wallZ+.065);g.add(print);
+    return g;
+  }
   block(g,'oak slat backing',finish.wood,0,.82,wallZ,wallWidth,.95,.025);
   // One instanced draw per bed for the continuous vertical slats.
   const n=Math.floor(wallWidth/.043),slats=new T.InstancedMesh(cached('slat',()=>new T.BoxGeometry(.022,.95,.027)),finish.oak,n);
@@ -116,14 +136,21 @@ export function makeBed(room,{high=true}={}){
   return g;
 }
 export function glow(name){const m=mat(name,0xffda9d,.5);m.emissive.setHex(0xffb76a);return m;}
-export function bedside(g,x,z,light,high,compact=false,ceilingHeight=2.78){
+export function bedside(g,x,z,light,high,compact=false,ceilingHeight=2.78,wallSconce=false){
   const w=compact?.30:.40;
   block(g,'floating oak bedside drawer',finish.oak,x,.47,z,w,.20,.34,.018);
   block(g,'drawer shadow reveal',finish.wood,x,.51,z+.168,w-.032,.009,.008);
   block(g,'under drawer LED',light,x,.365,z,w-.06,.012,.24);
   // Page 22: tapered dark base, low pleated shade. Small rooms use the
   // p23 suspended brass dome, leaving the narrow drawer surface clear.
-  if(compact){
+  if(wallSconce){
+    const wall=z-.327;
+    const mount=spindle(g,'sconce brass wall plate',finish.brass,x,1.23,wall,.070,.070,.022);
+    mount.rotation.x=Math.PI/2;
+    block(g,'sconce brass arm',finish.brass,x,1.23,wall+.094,.017,.017,.185);
+    spindle(g,'sconce stem',finish.brass,x,1.29,wall+.181,.013,.013,.12);
+    spindle(g,'sconce fabric shade',light,x,1.42,wall+.181,.065,.096,.15);
+  }else if(compact){
     spindle(g,'pendant drop',finish.bronze,x,(ceilingHeight+1.10)/2,z,.004,.004,ceilingHeight-1.10);
     spindle(g,'pendant canopy',finish.brass,x,ceilingHeight-.014,z,.042,.042,.028);
     spindle(g,'brass bell',finish.brass,x,1.06,z,.035,.085,.10);
@@ -163,11 +190,11 @@ export function lounge(g,high){
   cushion(chair,'ivory toss pillow',finish.white,.16,.59,-.12,.38,.33,.14,high).rotation.z=-.17;
   return chair;
 }
-export function curtain(g,w,h,high){
+export function curtain(g,w,h,high,blueDrape=false){
   const material=finish.linen;
   const o=surface(g,'gathered linen drape',material,high?42:24,6,(u,v)=>[
     (u-.5)*w*(1-.16*v),.04+v*h,.058*Math.cos(u*10*Math.PI)+.008*Math.sin(v*4+u*9)]);
   // Vertical surface winds toward -Z. Both sides of drapery are visible.
   if(!curtain.material){curtain.material=material.clone();curtain.material.side=T.DoubleSide;}
-  o.material=curtain.material;return o;
+  if(blueDrape){teal.side=T.DoubleSide;o.material=teal;}else o.material=curtain.material;return o;
 }

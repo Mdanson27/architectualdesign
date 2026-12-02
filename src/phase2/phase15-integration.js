@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import {createPhase15Seating} from './phase15-seating.js';
 import {createPhase15Media} from './phase15-media.js';
 import {createPhase15Dining,DINING15_PLAN} from './phase15-dining.js';
-import {createPhase15SourceFloors,createPhase15SourceCeilings} from './phase15-finishes.js';
+import {createPhase15Finishes,createPhase15SourceFloors,createPhase15SourceCeilings} from './phase15-finishes.js';
 import {createPhase15Style} from './phase15-styling.js';
 import {createPhase15Light,createPhase15LightingController} from './phase15-lighting.js';
+import {diningCentrepiece} from './clara-finishes.js';
 import {faceTarget} from './phase14abc-integration.js';
 
 const IDS=['1q4YZutsD4TgduM8eW5Ara','2xEu3ohP52EhzvosO6BHlM','3ra6Gls3T5jApOmAAeSrCT'];
@@ -56,6 +57,9 @@ export function createPhase15Integration({scene,origin,records,solids,sofaSystem
  }
  if(diningResult){
   const {cx,cz,center,pieces,bounds}=diningResult;
+  const arrangement=diningCentrepiece();
+  arrangement.position.y=DINING15_PLAN.table[1];
+  ds.getObjectByName('DINING_TABLE').add(arrangement);
   register('six-seat-set',ds,'G-DINING',false,{sourceSupport:true,chairCount:6});
   for(const [i,o] of pieces.entries())colliders.push({object:o,box:bounds[i],room:'G-DINING',id:o.name});
   rooms['G-DINING'].installed=true;rooms['G-DINING'].centre=[cx,cz];rooms['G-DINING'].floorY=center;
@@ -68,9 +72,39 @@ export function createPhase15Integration({scene,origin,records,solids,sofaSystem
  // deterministic candidate search with real support, conservative obstacles,
  // and a retained west approach to the dining/stair opening.
  const excluded=new Set(oldSofaSources),seats=[];
+ // Source wall-backed accessories: measure actual continuous wall face with
+ // a ray at multiple elevations, not only the bounding envelope.
+ const ray=new THREE.Raycaster(),wallRecords=records.filter(r=>r.layer?.level==='ground'&&r.category==='walls'&&r.mesh.visible&&!removed(r));
+ const openings=records.filter(r=>r.layer?.level==='ground'&&(/^(WD|DOO)\s*-/i.test(r.mesh.userData.ifc?.name||'')||['windows','doors'].includes(r.category))&&!r.mesh.userData.clientOpenPlanPartitionRemoved&&!r.mesh.userData.clientKitchenDiningDividerRemoved);
+ function wallSupport(b,faceZ){
+  const near=new THREE.Box3(new THREE.Vector3(b.min.x,b.min.y,faceZ-.10),new THREE.Vector3(b.max.x,b.max.y,faceZ+.12));
+  if(openings.some(r=>r.box.intersectsBox(near)))return false;
+  const meshes=wallRecords.filter(r=>r.box.intersectsBox(near)).map(r=>r.mesh);
+  if(!meshes.length)return false;
+  for(const u of [.06,.25,.50,.75,.94])for(const v of [.04,.33,.66,.96]){
+   ray.set(new THREE.Vector3(THREE.MathUtils.lerp(b.min.x,b.max.x,u),THREE.MathUtils.lerp(b.min.y,b.max.y,v),faceZ+.10),new THREE.Vector3(0,0,-1));ray.far=.24;
+   if(!ray.intersectObjects(meshes,false).length)return false;
+  }
+  return true;
+ }
+ let screenTarget=null,mediaFootprint=null;
+ if(oldSofaSources.length===3){
+  const media=createPhase15Media('entertainment-wall',{detail}),face=-9.242-origin.z;
+  const cabinets=new Set(records.filter(r=>r.layer?.level==='ground'&&['2uXH5I0az5ve7ZLR9Ku1x$','1EuFhkbkzDauGp9vhICW8c','0JKmU$FxHC6v9MgSvkAkUr','1TVF3gbiv5PfQwZqliYRAe','08kI5oKxL0bOHDnyUi7gAA','18l3xfOOT4HgQkQeITi787'].includes(sourceGuid(r))));
+  let installed=false;
+  for(const x of [116.45,116.75,117.0]){
+   media.rotation.y=Math.PI;media.position.set(...local(x,.02,-9.242));let b=box(media);media.position.z+=face+.012-b.min.z;b=box(media);
+   const hits=[...cabinets].filter(r=>r.box.intersectsBox(b));
+   if(!within('G-SITTING',b)||!wallSupport(b,face)||collision(b,new Set([...excluded,...hits]),colliders.map(c=>c.box)))continue;
+   register('entertainment-wall',media,'G-SITTING',true,{sourceSupport:true,wallProbeCount:20,sourceCabinetsReplaced:hits.map(sourceGuid)});hits.forEach(r=>sourceSet.add(r));installed=true;
+   const screen=media.getObjectByName('tv-screen').getWorldPosition(new THREE.Vector3());
+   screenTarget=[screen.x+origin.x,screen.z+origin.z];mediaFootprint=b;break;
+  }
+  if(!installed){media.userData.dispose();blocked.push({id:'entertainment-wall',reason:'No continuous collision-free source-backed media wall in tested positions'});}
+ }
  const sittingSpecs=[
-  {id:'main-sofa',factory:createPhase15Seating,poses:[[114.0,-7.25],[114.2,-7.35],[114.35,-7.55],[113.9,-7.65],[114.45,-7.8]],target:[116.65,-7.0]},
-  {id:'rest-sofa',factory:createPhase15Seating,poses:[[116.75,-8.25],[116.95,-8.12],[116.6,-8.05],[117.1,-8.15],[116.9,-5.65],[117.4,-5.7]],target:[116.65,-7.0]},
+  {id:'main-sofa',factory:createPhase15Seating,poses:[[116.64,-5.56],[116.46,-5.60],[116.84,-5.65],[116.35,-5.72],[115.70,-5.64]],target:screenTarget},
+  {id:'rest-sofa',factory:createPhase15Seating,poses:[[113.96,-7.43],[114.18,-7.55],[114.29,-7.70],[114.38,-7.65],[114.58,-7.8]],target:[116.65,-7.0]},
   {id:'paired-coffee-tables',factory:createPhase15Media,poses:[[116.4,-6.95],[116.55,-6.85],[116.65,-6.65],[116.2,-6.95],[116.7,-7.05]],target:null},
   {id:'accent-chair',factory:createPhase15Seating,poses:[[118.15,-7.65],[118.4,-7.5],[118.55,-8.05],[118.5,-7.15],[117.9,-8.4]],target:'coffee'},
   {id:'accent-chair',factory:createPhase15Seating,poses:[[118.15,-5.95],[118.55,-5.85],[118.1,-6.1],[117.65,-5.85],[118.5,-6.25]],target:'coffee'}
@@ -83,7 +117,7 @@ export function createPhase15Integration({scene,origin,records,solids,sofaSystem
    const target=spec.target==='coffee'?[chosen[2].x,chosen[2].z]:spec.target;
    const yaw=target?faceTarget(x,z,...target):0;
    const result=attemptFloor(asset,'G-SITTING',x,z,yaw,excluded,chosen.map(c=>c.b));
-   if(!result)continue;
+   if(!result||mediaFootprint?.intersectsBox(result.b))continue;
    if(chosen.some(c=>gap(c.b,result.b)<.07))continue;
    if(i===2&&chosen.slice(0,2).some(c=>gap(c.b,result.b)<.25))continue;
    if(i>=3&&gap(chosen[2].b,result.b)<.25)continue;
@@ -151,32 +185,7 @@ export function createPhase15Integration({scene,origin,records,solids,sofaSystem
    else{o.userData.dispose();blocked.push({id:'folded-glass-chandelier',reason:'Canopy or safe over-table envelope not confirmed'});}
   }else blocked.push({id:'folded-glass-chandelier',reason:'No ceiling support'});
  }
- // Source wall-backed accessories: measure actual continuous wall face with
- // a ray at multiple elevations, not only the bounding envelope.
- const ray=new THREE.Raycaster(),wallRecords=records.filter(r=>r.layer?.level==='ground'&&r.category==='walls'&&r.mesh.visible&&!removed(r));
- const openings=records.filter(r=>r.layer?.level==='ground'&&(/^(WD|DOO)\s*-/i.test(r.mesh.userData.ifc?.name||'')||['windows','doors'].includes(r.category))&&!r.mesh.userData.clientOpenPlanPartitionRemoved&&!r.mesh.userData.clientKitchenDiningDividerRemoved);
- function wallSupport(b,faceZ){
-  const near=new THREE.Box3(new THREE.Vector3(b.min.x,b.min.y,faceZ-.10),new THREE.Vector3(b.max.x,b.max.y,faceZ+.12));
-  if(openings.some(r=>r.box.intersectsBox(near)))return false;
-  const meshes=wallRecords.filter(r=>r.box.intersectsBox(near)).map(r=>r.mesh);
-  if(!meshes.length)return false;
-  for(const u of [.06,.25,.50,.75,.94])for(const v of [.04,.33,.66,.96]){
-   ray.set(new THREE.Vector3(THREE.MathUtils.lerp(b.min.x,b.max.x,u),THREE.MathUtils.lerp(b.min.y,b.max.y,v),faceZ+.10),new THREE.Vector3(0,0,-1));ray.far=.24;
-   if(!ray.intersectObjects(meshes,false).length)return false;
-  }
-  return true;
- }
  if(rooms['G-SITTING'].installed){
-  const media=createPhase15Media('entertainment-wall',{detail}),face=-9.242-origin.z;
-  const cabinets=new Set(records.filter(r=>r.layer?.level==='ground'&&['2uXH5I0az5ve7ZLR9Ku1x$','1EuFhkbkzDauGp9vhICW8c','0JKmU$FxHC6v9MgSvkAkUr','1TVF3gbiv5PfQwZqliYRAe','08kI5oKxL0bOHDnyUi7gAA','18l3xfOOT4HgQkQeITi787'].includes(sourceGuid(r))));
-  let installed=false;
-  for(const x of [116.45,116.75,117.0]){
-   media.rotation.y=Math.PI;media.position.set(...local(x,.02,-9.242));let b=box(media);media.position.z+=face+.012-b.min.z;b=box(media);
-   const hits=[...cabinets].filter(r=>r.box.intersectsBox(b));
-   if(!within('G-SITTING',b)||!wallSupport(b,face)||collision(b,new Set([...excluded,...hits]),colliders.map(c=>c.box)))continue;
-   register('entertainment-wall',media,'G-SITTING',true,{sourceSupport:true,wallProbeCount:20,sourceCabinetsReplaced:hits.map(sourceGuid)});hits.forEach(r=>sourceSet.add(r));installed=true;break;
-  }
-  if(!installed){media.userData.dispose();blocked.push({id:'entertainment-wall',reason:'No continuous collision-free source-backed media wall in tested positions'});}
   // Replace old throw styling only when all cushion bottoms are supported
   // by the real sofa seat. Existing new sofa already includes loose pillows.
   const main=seats.find(p=>p.id==='main-sofa')?.asset;
@@ -250,10 +259,13 @@ export function createPhase15Integration({scene,origin,records,solids,sofaSystem
  const mirror=mirrorAsset?.getObjectByName('organic-real-planar-reflection');if(mirror?.userData.reflectionBudget)mirror.userData.reflectionBudget.enabled=true;
  mountWallAsset('contour-artwork','G-SITTING',createPhase15Style,1.18);
  const sconce=mountWallAsset('double-branch-wall-sconce','G-SITTING',createPhase15Light,1.30);if(sconce)fixtures.push(sconce);
- // Full-size botanical relief must not be forced onto a removed divider or
- // obstruct a window. The p20 dimensions are preserved. Approval of a changed
- // design or location is separate from geometric support.
- blocked.push({id:'botanical-relief',reason:'Full-height panel has no verified approved uninterrupted wall in dining room; do not rebuild an open-plan divider'});
+ // A single framed panel uses the same solid-wall and aperture checks as the art.
+ mountWallAsset('botanical-relief','G-DINING',(id,opts)=>{
+  const panel=createPhase15Finishes(id,opts);
+  panel.scale.set(.51,.61,1);panel.rotation.y=Math.PI;
+  const frame=new THREE.Group();frame.add(panel);frame.userData.dispose=panel.userData.dispose;
+  return frame;
+ },.73);
  // Fit separately supported decoration on the floating console where clear.
  const mediaHost=rooms['G-SITTING'].group.children.find(o=>o.userData.assetId==='entertainment-wall');
  if(mediaHost){
@@ -321,6 +333,14 @@ export function createPhase15Integration({scene,origin,records,solids,sofaSystem
  function status(){
   const orientation=[];if(rooms['G-DINING'].installed)ds.children.filter(o=>/^DINING_CHAIR_/.test(o.name)).forEach(o=>{const back=box(o.getObjectByName('backrest-landmark')).getCenter(new THREE.Vector3()),seat=box(o.getObjectByName('seat-landmark')).getCenter(new THREE.Vector3()),v=seat.sub(back);v.y=0;const dir=new THREE.Vector3(o.userData.target[0]-o.position.x,0,o.userData.target[1]-o.position.z).normalize();orientation.push({id:o.name,dot:v.normalize().dot(dir)});});
   for(const p of seats.filter(p=>p.id==='accent-chair')){const back=box(p.asset.getObjectByName('backrest-landmark')).getCenter(new THREE.Vector3()),seat=box(p.asset.getObjectByName('deep-seat-cushion')).getCenter(new THREE.Vector3()),v=seat.sub(back);v.y=0;const dir=new THREE.Vector3(p.target[0]-p.x,0,p.target[1]-p.z).normalize();orientation.push({id:p.asset.name,dot:v.normalize().dot(dir)});}
+  const main=seats.find(s=>s.id==='main-sofa');
+  if(main&&screenTarget){
+   const back=main.asset.getObjectByName('backrest-landmark').getWorldPosition(new THREE.Vector3());
+   const seat=main.asset.getObjectByName('individual-seat-cushion-2').getWorldPosition(new THREE.Vector3());
+   const front=new THREE.Vector2(seat.x-back.x,seat.z-back.z).normalize();
+   const sight=new THREE.Vector2(screenTarget[0]-origin.x-seat.x,screenTarget[1]-origin.z-seat.z).normalize();
+   orientation.push({id:'main-sofa-to-tv-screen',dot:front.dot(sight)});
+  }
   return {revision:'15I-visual-refinement',defaultOn:true,rooms:Object.fromEntries(Object.entries(rooms).map(([id,r])=>[id,{installed:r.installed,centre:r.centre??null}])),placed,blocked,orientation,sourceCount:sourceSet.size,visibleLegacy:[...sourceSet].filter(r=>r.mesh.visible).length,hiddenLegacyObjects:hiddenLegacy.length,colliders:colliders.length,floorRegions,ceilingRegions,fixtures:fixtures.map(f=>({id:f.userData.assetId,zone:f.userData.zone,intensity:f.userData.lights.reduce((s,l)=>s+l.intensity,0)})),replacedAmbient:lighting.emitters.filter(e=>e.light.parent.visible===false&&['dining','living','living-window'].includes(e.zone.id)).map(e=>e.zone.id),replacedBrief:lighting.briefEmitters.filter(e=>e.id==='dining-table-pendant'&&!e.assembly.visible).map(e=>e.id),reflection:mirror?.userData.reflectionStats?.()??null,dimmers:JSON.parse(JSON.stringify(dimLevels)),liveClearanceCertified:false,clientApproved:false};
  }
  update();return {root,sourceSet,colliders,fixtures,controller,rooms,update,blocks,status,setDimmer,forceReflection};

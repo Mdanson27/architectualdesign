@@ -280,7 +280,7 @@ function refreshVisibility(){
   if(state.movedSofa?.sourceSet?.has(rec)&&state.showFurniture)rec.mesh.visible=false;
   if(state.stage3Kitchen?.sourceSet?.has(rec)&&state.stage3Kitchen.status().enabled)rec.mesh.visible=false;
   const guid=rec.mesh.userData.ifc?.guid;
-  if(state.stage6WetAreas&&WET_ROOM_DISPLAY_SHEETS.has(guid))rec.mesh.visible=false;
+  if(rec.mesh.userData.suiteFittingReplaced||state.stage6WetAreas&&WET_ROOM_DISPLAY_SHEETS.has(guid))rec.mesh.visible=false;
   if(state.showStairSafety&&state.stairSafety?.sourceVerified&&guid==='2uYz6qpmv6qvk3kenEI36o')rec.mesh.visible=false;
   if(rec.mesh.visible)count++;
  }

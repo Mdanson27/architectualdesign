@@ -37,13 +37,21 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
     for(const offset of r.sides){
       const drawer=group(surround,'bedside assembly',offset,0,-r.length/2+.23);
       const key=offset<0?'left':'right';
-      bedside(drawer,0,0,channels[key],high,r.id!=='F-BEDROOM-2'&&!(r.id==='F-MASTER'&&key==='right')&&Number.isFinite(top),top-y);
+      bedside(drawer,0,0,channels[key],high,r.id!=='F-BEDROOM-2'&&!(r.id==='F-MASTER'&&key==='right')&&Number.isFinite(top),top-y,r.id==='G-MAID');
       collider(drawer.children[0]);state.lamps.push({key,anchor:drawer});
     }
     if(Number.isFinite(top)){
       const fixture=world(zone,'ceiling rose',x,top-.045,z);
-      spindle(fixture,'recessed brass bezel',finish.brass,0,0,0,.075,.075,.018);
-      spindle(fixture,'warm ambient diffuser',channels.ambient,0,-.012,0,.061,.061,.009);
+      if(r.id==='G-MAID'||r.id==='G-BEDROOM'){
+        const radius=r.id==='G-MAID'?.18:.27;
+        const drop=r.id==='G-MAID'?.06:.22;
+        spindle(fixture,'brass drum mount',finish.brass,0,-drop/2,0,.025,.025,drop);
+        spindle(fixture,'brass shade rim',finish.brass,0,-drop,0,radius,radius,.024);
+        spindle(fixture,'opal drum shade',channels.ambient,0,-drop-.054,0,radius-.006,radius-.006,.092);
+      }else{
+        spindle(fixture,'recessed brass bezel',finish.brass,0,0,0,.075,.075,.018);
+        spindle(fixture,'warm ambient diffuser',channels.ambient,0,-.012,0,.061,.061,.009);
+      }
     }
     // Gather the curtains beside verified windows, on the room-facing side.
     const drapes={
@@ -54,7 +62,7 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
     const [cx,cz,angle]=drapes[r.id];const cy=ceiling(cx,cz,datum(r));
     if(Number.isFinite(cy)){
       const drape=world(zone,'window-side curtain',cx,y,cz,angle);
-      curtain(drape,.24,cy-y-.07,high);
+      curtain(drape,.24,cy-y-.07,high,r.id==='G-MAID');
       block(drape,'ceiling track',finish.bronze,0,cy-y-.035,0,.27,.033,.028);
     }
     if(r.id==='F-MASTER'){
@@ -110,7 +118,7 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
     const crown=Math.max(base,...replaced.map(o=>o.box.max.y));
     const height=Number.isFinite(top)?top-y-.025:crown-y;
     if(!Number.isFinite(y)||!Number.isFinite(height)||height<2.05||height>3.65){room.zone.remove(rack);continue;}
-    wardrobe(rack,w,d,height,display,room.channels.accent);collider(rack);room.wardrobes++;room.wardrobeHeights.push(height);
+    wardrobe(rack,w,d,height,display,room.channels.accent,id);collider(rack);room.wardrobes++;room.wardrobeHeights.push(height);
     for(const rec of replaced)sourceSet.add(rec);
   }
 
