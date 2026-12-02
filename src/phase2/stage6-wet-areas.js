@@ -109,13 +109,14 @@ export function createStage6WetAreas({
  root.userData={stage6:true,productionIntegrated:true};scene.add(root);
  const materials={
   bronze:new THREE.MeshStandardMaterial({color:0x544535,metalness:.45}),
+  linenMat:new THREE.MeshStandardMaterial({color:0xb49b79,roughness:1}),
   amber:new THREE.MeshStandardMaterial({color:0x6b4228,roughness:.28}),
   walnut:new THREE.MeshStandardMaterial({color:0x8b6348,roughness:.6}),
   concrete:new THREE.MeshStandardMaterial({color:0xc7b9a4,roughness:.92}),
   screen:new THREE.MeshStandardMaterial({color:0xa9c5bf,roughness:.12,transparent:true,opacity:.25,depthWrite:false}),
   mirror:new THREE.MeshStandardMaterial({color:0xc5cecc,roughness:.18,metalness:.48}),
-  porcelain:new THREE.MeshStandardMaterial({color:0xe8e5df,roughness:.48,metalness:0}),
-  porcelainAccent:new THREE.MeshStandardMaterial({color:0xc7c5bd,roughness:.55}),
+  porcelain:new THREE.MeshStandardMaterial({color:0xe5d9c6,roughness:.48,metalness:0}),
+  porcelainAccent:new THREE.MeshStandardMaterial({color:0xd7c8b4,roughness:.55}),
   grout:new THREE.MeshStandardMaterial({color:0xe1dfda,roughness:.75}),
   brass:new THREE.MeshStandardMaterial({color:0xbca078,roughness:.28,metalness:.76}),
   chrome:new THREE.MeshStandardMaterial({color:0xb9c1c5,roughness:.22,metalness:.83}),
@@ -237,7 +238,7 @@ export function createStage6WetAreas({
   zstat.vanityShelfDetails=Number(Boolean(fitting));
   if(fitting){
    lights.push({light:fitting.light,level:zone.level,zone:zone.id});
-   vanityAccents++;taskLights++;mirrorTrim+=fitting.stations;zstat.mirrorFrames=fitting.stations;
+   vanityAccents++;taskLights++;mirrorTrim++;zstat.mirrorFrames=1;zstat.newToiletsCreated=Number(fitting.toilet);
    zstat.mount=fitting.mount;zstat.separator=fitting.screen;
    zstat.showerGlassCreated=Number(['STAGE6_CLEAR_SHOWER_RETURN','STAGE6_MASTER_GLASS_SHOWER_RETURN'].includes(fitting.screen));
   }
@@ -268,7 +269,7 @@ export function createStage6WetAreas({
    illuminatedServiceMirrors:taskLights,sourceFloorProbesPassed:sourceProbes,
    sourceGeometryPreserved:sourceUnchanged(),sourceDoorCollidersPreserved:true,
    sourceWallCollidersPreserved:true,addedInternalWalls:0,addedDoors:0,
-   newShowerPartitionsCreated:Object.values(stats).filter(s=>s.separator).length,newUnverifiedToiletsCreated:0,
+   newShowerPartitionsCreated:Object.values(stats).filter(s=>s.separator).length,planLocatedToilets:Object.values(stats).reduce((n,s)=>n+s.newToiletsCreated,0),newUnverifiedToiletsCreated:0,
    exactBathroomPolygonsCertified:false,wetAreaWaterproofingCertified:false,
    bidetDrainageCertified:false,ventilationEngineered:false,
    roomSelectionsArchitectApproved:false,clientApproved:false,

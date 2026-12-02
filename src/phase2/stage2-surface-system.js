@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {botanicalPlaster} from './lounge-ceiling-art.js';
 import {buildClippedFloor} from './phase14abc-flooring.js';
 import {STAGE1_PLAN_SKETCHES,insidePolygon,polygonBounds} from './stage1-plan-crosswalk.js';
 import {STAGE1_ROOMS} from './stage1-room-audit.js';
@@ -239,7 +240,7 @@ export function createStage2SurfaceSystem({
   }
   if(!panels.length)return; // If no actual overhead source slab, never fabricate one.
   const geo=new THREE.BoxGeometry(step-.006,.016,step-.006);
-  const mat=new THREE.MeshStandardMaterial({
+  const mat=room.id==='F-FAMILY'&&spec.ceiling==='suspended'?botanicalPlaster(1,1):new THREE.MeshStandardMaterial({
    color:color(spec.palette,'cream'),roughness:.94,metalness:0,
    side:THREE.DoubleSide
   });

@@ -69,7 +69,7 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
       const mirror=world(zone,'round sitting area mirror',112.409,y+1.49,-5.67,Math.PI/2);
       const rim=spindle(mirror,'bronze mirror rim',finish.bronze,0,0,0,.52,.52,.026,high?56:32);
       rim.rotation.x=Math.PI/2;
-      spindle(mirror,'polished mirror',finish.mirror,0,0,.017,.503,.503,.009,high?56:32).rotation.x=Math.PI/2;
+
       const size=high?256:128;
       sittingMirror=new Reflector(new T.CircleGeometry(.50,high?56:32),{
         textureWidth:size,textureHeight:size,multisample:0,clipBias:.003,color:0xc1bdb6
@@ -81,7 +81,7 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
       let last=-Infinity;
       sittingMirror.onBeforeRender=function(renderer,scene,camera,...args){
         const now=performance.now();
-        if(renderer.getRenderTarget()||now-last<180)return;
+        if(renderer.getRenderTarget()||now-last<180||(last!==-Infinity&&!sittingMirror.userData.nearViewer))return;
         last=now;
         measurePhase15Reflection(renderer,()=>capture.call(this,renderer,scene,camera,...args));
       };
@@ -158,7 +158,7 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
       const distance=(b.x-position.x)**2+(b.z-position.z)**2+3*(b.y+1.5-position.y)**2;
       if(distance<best){best=distance;closest=room;}
     }
-    if(sittingMirror)sittingMirror.visible=closest===suite&&position.distanceToSquared(mirrorCentre)<25;
+    if(sittingMirror)sittingMirror.userData.nearViewer=closest===suite&&position.distanceToSquared(mirrorCentre)<25;
     if(best>64)closest=null;
     if(closest!==active){active=closest;syncPool();}
   }

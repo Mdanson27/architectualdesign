@@ -186,7 +186,7 @@ try{
     !stage4Initial.sourceIFCCollidersPreserved||
     stage4Initial.openPlanWallsCreated!==0||
     stage4Initial.interiorDoorsCreated!==0||
-    stage4Initial.diningChairsTotal!==6||
+    stage4Initial.diningChairsTotal!==6||stage4Initial.pieces.familyChairs!==2||stage4Initial.pieces.familyChandelier!==1||
     stage4Initial.pieces.diningTabletop!==1||
     stage4Initial.pieces.diningChairsImproved!==6||
     (!phase15&&(!stage4Initial.visibleRooms.includes('G-DINING')||!stage4Initial.visibleRooms.includes('G-SITTING')))||
@@ -244,7 +244,8 @@ try{
     !stage6Initial.sourceWallCollidersPreserved||
     stage6Initial.addedInternalWalls!==0||stage6Initial.addedDoors!==0||
     stage6Initial.newShowerPartitionsCreated!==3||stage6Initial.illuminatedServiceMirrors!==6||
-    stage6Initial.newUnverifiedToiletsCreated!==0||
+    stage6Initial.newUnverifiedToiletsCreated!==0||stage6Initial.planLocatedToilets!==6||
+    Object.values(stage6Initial.sourceZoneAudit).some(z=>z.newToiletsCreated!==1||z.mirrorFrames!==1)||
     stage6Initial.exactBathroomPolygonsCertified||
     !integratedStart.stage6WetAreasIntegrated||
     stage6Initial.activeSourceWetZones<2||
@@ -801,6 +802,8 @@ try{
   const integration=JSON.parse(await evaluate('JSON.stringify(window.__AutoMindsQA.phase14abcAudit())'));
   if(integration.dining?.length!==6||integration.dining.some(p=>p.dot<.999)||integration.balcony?.length<2||integration.balcony.some(p=>p.dot<.999)||integration.furniture.systems.dining.libraryInstances!==7||!integration.furniture.systems.study?.rootVisible||!Object.values(integration.floor.floorCoverage).some(p=>p.cutFragments>0))throw Error('Phase 14ABC live integration contract: '+JSON.stringify(integration));
   if(!(phase15?['first-floor']:['ground-sitting','first-floor']).every(id=>integration.sofas?.some(s=>s.id===id&&s.oldMeshNotRendered&&s.collisionTransformPreserved&&s.visualWithinPriorBounds&&s.facingDot>.70)))throw Error('Actual sofa replacement failed: '+JSON.stringify(integration.sofas));
+  if(!integration.sofas?.some(s=>s.id==='first-floor'&&s.asset==='ivory-walnut-curved-sofa'))
+   throw Error('The upstairs family room must contain the reference curved sofa');
   const coffee=JSON.parse(await evaluate('JSON.stringify(window.__AutoMindsQA.summary().sittingRoomFurniture.coffeeReplacement)'));
   if(!coffee?.oldMeshNotRendered||!coffee.collisionTransformPreserved||!coffee.visualWithinPriorBounds)throw Error('Brief p15 family coffee table replacement failed: '+JSON.stringify(coffee));
   console.log('PHASE14ABC_BRIEF_COFFEE_TABLE',JSON.stringify(coffee));

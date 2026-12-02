@@ -602,7 +602,7 @@ function setupEnhancements(){
  state.stage4LivingDining=createStage4LivingDining({
   scene,origin:state.origin,records:state.meshes,
   sofaSystem:state.movedSofa,diningSystem:state.dining,
-  mainDoorEnclosure:state.mainDoorEnclosure,
+  mainDoorEnclosure:state.mainDoorEnclosure,ceilingSampler:sampleSourceCeiling,lightingSystem:state.lightingSystem,
   floorSampler:(x,z,datum)=>sampleGround(x,z,datum,.30,.48)
  });
  // Free-standing Stage 4 accent furniture participates in the existing

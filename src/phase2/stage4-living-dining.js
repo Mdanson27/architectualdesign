@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {createPhase15Seating} from './phase15-seating.js';
+import {createPhase15Light} from './phase15-lighting.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {STAGE1_PLAN_SKETCHES,insidePolygon} from './stage1-plan-crosswalk.js';
 import {DINING_TABLE_WORLD} from './dining-furnishings.js';
@@ -63,7 +65,7 @@ function visual(mesh,tag){
 export function createStage4LivingDining({
  scene,origin={x:0,z:0},records=[],
  sofaSystem,diningSystem,mainDoorEnclosure,
- floorSampler=()=>null
+ ceilingSampler=()=>null,lightingSystem=null,floorSampler=()=>null
 }={}){
  if(!scene||!sofaSystem?.colliders||!diningSystem?.root)
   throw Error('Stage 4 requires existing IFC-derived sitting and six-seat dining systems');
@@ -326,6 +328,12 @@ export function createStage4LivingDining({
  }
 
  // -- First-floor Family Room: source sofa and table already corrected in S1.
+ const familyAssets=[];
+ function addFamilyAsset(asset){
+  asset.traverse(o=>{if(o.isMesh)Object.assign(o.userData,{stage4:true,architectApproved:false,sourceGeometryUnchanged:true});});
+  groups['F-FAMILY'].add(asset);familyAssets.push(asset);
+ }
+ let familyChandelier=null;
  const familySofa=sofaSystem.colliders.find(r=>r.layer?.level==='first'&&
   r.mesh.name.includes('first-floor'));
  const familyTable=sofaSystem.colliders.find(r=>r.layer?.level==='first'&&
@@ -337,6 +345,31 @@ export function createStage4LivingDining({
   if(y!==null){
    if(stage4Rug('F-FAMILY',x,z,2.12,1.53,y,'family'))
     pieces.firstFloorRug++;
+   pieces.familyChairs=0;
+   for(const positions of [[[116.13,-1.39],[116.22,-1.55],[116.03,-1.66]],[[113.23,-1.45],[113.32,-1.56],[113.43,-1.45]]]){
+    const chair=createPhase15Seating('accent-chair',{detail:'low'});
+    for(const [sx,sz] of positions){
+     const fy=getFloor('F-FAMILY',sx,sz);
+     if(fy===null||!allowPlacement('F-FAMILY',sx,sz,.79,.79,fy,{checkFurniture:false}))continue;
+     chair.position.set(...local(sx,fy+.014,sz));chair.rotation.y=faceTarget(sx,sz,x,z);
+     const b=new THREE.Box3().setFromObject(chair,true);
+     const corners=[b.min.x,b.max.x].flatMap(cx=>[b.min.z,b.max.z].map(cz=>floorSampler(cx,cz,3.3)?.y));
+     const blocked=records.some(r=>r.box&&r.layer?.level==='first'&&['walls','doors','windows','columns','furniture'].includes(r.category)&&!sofaSystem.sourceSet?.has(r)&&r.mesh.visible&&b.intersectsBox(r.box));
+     if(blocked||corners.some(v=>!Number.isFinite(v)||Math.abs(v-fy)>.045)||sofaSystem.colliders.some(r=>r.layer?.level==='first'&&b.intersectsBox(r.box)))continue;
+     addFamilyAsset(chair);recordCollider(chair,'F-FAMILY','olive-chair',b);pieces.familyChairs++;break;
+    }
+    if(!chair.parent)chair.userData.dispose();
+   }
+   const top=ceilingSampler(c.x,c.z,3.3)?.y;
+   if(Number.isFinite(top)&&top-y>2.66){
+    familyChandelier=createPhase15Light('folded-glass-chandelier',{detail:'low'});
+    familyChandelier.position.set(c.x,top-.045,c.z);addFamilyAsset(familyChandelier);
+    // The existing family circuit supplies the light at its original intensity.
+    for(const emitter of familyChandelier.userData.lights)emitter.removeFromParent();
+    const circuit=lightingSystem?.emitters.find(e=>e.zone.id==='family');
+    if(circuit){circuit.lens.visible=false;circuit.light.parent.getObjectByName('RECESSED_LIGHT_TRIM').visible=false;}
+    pieces.familyChandelier=1;
+   }
    // Small planted side accent near the far source interior wall, never
    // across the balcony sliding door at z ~0.
    const lampX=116.20,lampZ=-3.52;
@@ -426,6 +459,10 @@ export function createStage4LivingDining({
   for(const e of lights)
    e.light.intensity=lightsOn&&layers[e.layer]&&groups[e.room].visible?
     night?2.2:.45:0;
+  if(familyChandelier){
+   familyChandelier.visible=walk||!section;
+   familyChandelier.userData.setLevel(lightsOn&&layers.ambient&&visible('F-FAMILY')?(night?1:.28):0);
+  }
   // A section should show the designed room, not another ceiling shell.
   return status();
  }
@@ -445,6 +482,11 @@ export function createStage4LivingDining({
   };
  }
  function dispose(){
+  for(const asset of familyAssets){asset.removeFromParent();asset.userData.dispose();}
+  if(familyChandelier){
+   const circuit=lightingSystem?.emitters.find(e=>e.zone.id==='family');
+   if(circuit){circuit.lens.visible=true;circuit.light.parent.getObjectByName('RECESSED_LIGHT_TRIM').visible=true;}
+  }
   for(const undo of revertDining)undo();
   // Revert enhancement additions to the existing six dining chair groups.
   for(const chair of dining.children.filter(x=>/^DINING_CHAIR_[1-6]$/.test(x.name))){
