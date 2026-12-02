@@ -1,0 +1,24 @@
+# Bathroom and family lounge release handoff
+
+Working branch `interiors/bathrooms-family-lounge`. Continue from its latest GitHub commit. The validated first interior review was merged in PR #35 at `19fe816`. The client authorized release to GitHub Pages.
+
+## 1. Drawing and room audit
+
+The six toilet symbols on sheet S1 of Home(4).pdf were registered against the inside faces used by the viewer. Coordinates below are proposed bowl centres in IFC metres. A positive Z facing direction points from the cistern toward the bowl.
+
+| Room | Storey | X | Z | Faces |
+| --- | --- | ---: | ---: | --- |
+| Powder WC | Ground | 107.72 | -9.68 | +Z |
+| Maid WC/shower | Ground | 108.94 | -11.32 | +Z |
+| Guest bedroom ensuite | Ground | 112.76 | -12.50 | +X |
+| 13 m² bedroom WC | Upper | 107.32 | -1.56 | -X |
+| 17 m² bedroom WC | Upper | 107.72 | -9.68 | +Z |
+| Master bathroom | Upper | 112.76 | -11.46 | +X |
+
+The IFC accessories at these locations are thin wall fittings. The plan supplies the WC positions. Keep the powder rooms as drawn and retain the maid’s solid shower separator. The master bedroom has a round reflector and a second polished display face at the same mount. The ensuite has two separate vanity mirrors. Keep a single updated mirror in each of these two distinct rooms.
+
+The upper family lounge occupies X 112.40–116.92 and Z -4.31–-0.15. Its existing sofa and coffee table already have verified floor positions and colliders. Preserve its balcony approach.
+
+## Remaining at this checkpoint
+
+Install the six toilets and coordinated fittings, unify the master mirrors, fit upper seating and both lounge ceilings, run the geometry and browser tests, inspect each room, merge the checked branch and verify the conventional Pages address. Each implementation commit updates this file.
