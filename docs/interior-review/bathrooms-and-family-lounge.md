@@ -19,7 +19,7 @@ The IFC accessories at these locations are thin wall fittings. The plan supplies
 
 The upper family lounge occupies X 112.40–116.92 and Z -4.31–-0.15. Its existing sofa and coffee table already have verified floor positions and colliders. Preserve its balcony approach.
 
-## Remaining at this checkpoint
+## Work identified at the drawing checkpoint
 
 Install the six toilets and coordinated fittings, unify the master mirrors, fit upper seating and both lounge ceilings, run the geometry and browser tests, inspect each room, merge the checked branch and verify the conventional Pages address. Each implementation commit updates this file.
 
@@ -36,3 +36,26 @@ Installed the curved ivory sofa at the existing first-floor sofa position. The o
 A three-tier opal-disc chandelier now uses the upper family room lighting circuit. The downstairs living room retains its opal chandelier. Added a repeatable engraved floral finish to the supported ceiling panels in both rooms. The render assets include one 512 px floral texture. Existing room light switches and section controls apply.
 
 The full scene reported two upper armchairs, one upper chandelier, a replaced upper sofa and twelve supported upper ceiling panels. The ground ceiling was fitted to its confirmed slab region. The browser regression now requires the installed upper furniture and chandelier as well as six individual toilet and mirror counts.
+
+## 4. Visual review and release verification
+
+[Open the normal GitHub Pages walkthrough](https://mdanson27.github.io/architectualdesign/actual-house.html)
+
+![Twelve Chromium renders of the six toilets, master mirrors, upper seating and both lounge ceilings](bathrooms-family-lounge.jpg)
+
+The six WC views show each bowl, seat and cistern. The master bedroom view shows the single round mirror beside a brass wall light. The master bathroom has one arched mirror over its two basins. The first-floor lounge was reviewed in daylight and at night.
+
+The first downstairs ceiling view exposed an older IFC finish in front of the artwork. Three upward probes through the sitting room measured its underside at 2.6507 m. The decorative panel and its light mounts were adjusted by 35 mm. The structural slab and original IFC lining remain in position.
+
+| Verification | Result |
+| --- | --- |
+| Production build and local verification scripts | Passed all 47 scripts |
+| IFC layers loaded and active doors | 76 layers and 26 doors |
+| Main circulation | All 5 routes passed |
+| Bedroom entrances, wardrobes and associated bathrooms | All 15 access checks passed |
+| Bathroom inventory | One WC and one vanity mirror in each of six rooms |
+| Upper lounge | Curved ivory sofa, two olive armchairs and one three-tier opal chandelier |
+
+The S1 plans govern room uses, including the powder WC and the maid’s shower divider. The visual treatment adapts Clara’s references to those spaces. Plumbing installation and client design sign-off remain separate from these walkthrough tests.
+
+To resume release work, open the pull request attached to this branch and check its production-validation and kitchen workflows. After merge, use the deploy workflow for the merge commit and open the normal Pages address above. GitHub’s run history records the deployment result.

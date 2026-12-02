@@ -1,6 +1,8 @@
 # Interior review
 
-[Open the public walkthrough](https://autominds-spaces-clara-review.m-danson.chatgpt.site)
+[Open the public walkthrough](https://mdanson27.github.io/architectualdesign/actual-house.html)
+
+[Latest bathroom and family lounge review](bathrooms-and-family-lounge.md)
 
 ![Eleven in-engine views of the reviewed rooms](walkthrough.jpg)
 
@@ -11,7 +13,7 @@
 | Reading room | An open-frame walnut writing desk, laptop and brass dome lamp sit in front of an ivory bookcase with lit shelves, lower storage and brass pulls. |
 | Ground-floor bedroom | An ivory upholstered bed, olive feature panel, olive and burgundy bedding, framed landscape and pale wardrobe with a linen display bay. |
 | Maid’s room | A blue feature panel, walnut bed with exposed feet, teal curtain, olive runner, brass wall light, drum ceiling light and compact wardrobe. |
-| Master bathroom | A freestanding oval tub with a brass filler, patterned tile on the pier between the windows, sage shower tile, a slim glazed return and a double vanity with arched mirrors. |
+| Master bathroom | A freestanding oval tub with a brass filler, patterned tile on the pier between the windows, sage shower tile, a slim glazed return and a double vanity with one shared arched mirror. |
 | Other wet rooms | Walnut drawer fronts, oval mirrors, brass fittings, opal lights and amber bottles at the five existing vanity positions. Shower hardware follows the identified shower zones. |
 
 The screenshot from the main sofa places the screen directly ahead. The measured horizontal facing dot product was 1.000. All six dining chairs face the table. The walkthrough loaded 76 architectural layers and 26 active doors. Five main routes and all fifteen bedroom entrance, wardrobe and bathroom access checks passed. All 47 local verification scripts passed.
