@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {botanicalPlaster} from './lounge-ceiling-art.js';
 import {buildClippedFloor} from './phase14abc-flooring.js';
 
 // Phase 15E only: Studio Anne pp.7,8,15,17,19,20.
@@ -194,8 +195,14 @@ export function createPhase15SourceCeilings({origin={x:0,z:0},ceilingSampler,det
   regions.push({id:spec.id,accepted,probes,rejected,variation,sourceHeight,bounds:chosen.bounds,originalProbes:original.probes,originalRejected:original.rejected,originalMissing:original.missing,coverage:area(chosen.bounds)/area(base),trimmed:chosen!==original});
   if(!accepted)continue;
   const g=new THREE.Group();g.name='PHASE15E_CEILING_'+spec.id;g.position.set((x0+x1)/2-(origin.x||0),0,(z0+z1)/2-(origin.z||0));
-  ceilingDetail(g,m,x1-x0,z1-z0,sourceHeight-.035,detail);root.add(g);
+  ceilingDetail(g,m,x1-x0,z1-z0,sourceHeight-.035,detail);
+  if(spec.id==='G-SITTING'){
+   const art=botanicalPlaster((x1-x0-.4)/1.65,(z1-z0-.4)/1.65);
+   g.getObjectByName('continuous-suspended-ceiling-centre').material=art;
+   g.userData.art=art;
+  }
+  root.add(g);
  }
- root.userData.dispose=()=>{root.traverse(o=>{if(o.isMesh)o.geometry.dispose();});m.dispose();};
+ root.userData.dispose=()=>{root.traverse(o=>{if(o.isMesh)o.geometry.dispose();o.userData.art?.dispose();});m.dispose();};
  return {root,regions,sourceGeometryModified:false,liveInstalled:false};
 }

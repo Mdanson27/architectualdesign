@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createPhase15Seating} from './phase15-seating.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {faceTarget,facingDot,fittedAsset} from './phase14abc-integration.js';
 
@@ -82,7 +83,14 @@ export function replaceSofaVisual(preview,box,target,root){
  const sideways=Math.abs(Math.sin(yaw))>.5,width=sideways?size.z:size.x,depth=sideways?size.x:size.z;
  if(width<1.1||depth<.65||size.y<.40)return null;
  const chaise=sourceReturn(preview,center,yaw,width,depth,box);
- const model=createTailoredSectional({width:width-.025,depth:depth-.025,height:Math.min(size.y-.015,.92),chaise});
+ const upstairs=preview.userData.sourceRegion==='first-floor';
+ let model;
+ if(upstairs){
+  model=createPhase15Seating('main-sofa',{detail:'low'});
+  const bounds=new THREE.Box3().setFromObject(model,true);
+  const d=bounds.getSize(new THREE.Vector3());
+  model.scale.set(Math.min(1,(width-.035)/d.x),Math.min(1,(size.y-.027)/d.y),Math.min(1,(depth-.035)/d.z));
+ }else model=createTailoredSectional({width:width-.025,depth:depth-.025,height:Math.min(size.y-.015,.92),chaise});
  model.position.set(center.x,box.min.y+.008,center.z);model.rotation.y=yaw;
  model.name=preview.name;model.userData={...model.userData,sourceRegion:preview.userData.sourceRegion,originalGUID:preview.userData.originalGUID};
  root.remove(preview);root.add(model);model.updateMatrixWorld(true);
@@ -103,7 +111,7 @@ export function replaceSofaVisual(preview,box,target,root){
  const poseUnchanged=preview.matrixWorld.elements.every((v,i)=>Math.abs(v-world.elements[i])<1e-6);
  const hidden=Array.isArray(preview.material)?preview.material.every(m=>!m.visible):!preview.material.visible;
  const direction=facingDot(yaw,center.x,center.z,target.x,target.z);
- return {id:preview.userData.sourceRegion,guid:preview.userData.originalGUID,asset:'tailored-sectional',chaise,orientationYaw:yaw,facingDot:direction,oldMeshNotRendered:hidden,collisionTransformPreserved:poseUnchanged,visualWithinPriorBounds:true,visualBounds:[visualBox.min.toArray(),visualBox.max.toArray()],retainedBounds:[box.min.toArray(),box.max.toArray()],model};
+ return {id:preview.userData.sourceRegion,guid:preview.userData.originalGUID,asset:upstairs?'ivory-walnut-curved-sofa':'tailored-sectional',chaise:upstairs?'none':chaise,orientationYaw:yaw,facingDot:direction,oldMeshNotRendered:hidden,collisionTransformPreserved:poseUnchanged,visualWithinPriorBounds:true,visualBounds:[visualBox.min.toArray(),visualBox.max.toArray()],retainedBounds:[box.min.toArray(),box.max.toArray()],model};
 }
 
 // Replace the moved source coffee-table surface, retaining its exact existing

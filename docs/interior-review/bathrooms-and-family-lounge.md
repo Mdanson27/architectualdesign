@@ -28,3 +28,11 @@ Install the six toilets and coordinated fittings, unify the master mirrors, fit 
 Installed one skirted white ceramic WC with a cistern, closed soft-edged seat and flush button in each of the six S1 positions. The bowl and cistern share one collision envelope. Added towel rails, towels and mats to the five secondary vanities, and brass shower hardware to the maid’s existing shower bay. Combined the two master vanity mirrors above the two basins and removed the overlapping polished display face from the master bedroom reflector.
 
 The production build and the wet-area and bedroom unit tests passed. The browser scene reported exactly one toilet and one vanity mirror in every bathroom. Full route tests and visual inspection follow in the release checkpoint.
+
+## 3. Family lounge and ceiling artwork
+
+Installed the curved ivory sofa at the existing first-floor sofa position. The original collision mesh remains active. Two ribbed olive armchairs face the coffee table from opposite sides. Their measured footprints clear the existing sofa, table, source walls, openings and balcony entrance.
+
+A three-tier opal-disc chandelier now uses the upper family room lighting circuit. The downstairs living room retains its opal chandelier. Added a repeatable engraved floral finish to the supported ceiling panels in both rooms. The render assets include one 512 px floral texture. Existing room light switches and section controls apply.
+
+The full scene reported two upper armchairs, one upper chandelier, a replaced upper sofa and twelve supported upper ceiling panels. The ground ceiling was fitted to its confirmed slab region. The browser regression now requires the installed upper furniture and chandelier as well as six individual toilet and mirror counts.
