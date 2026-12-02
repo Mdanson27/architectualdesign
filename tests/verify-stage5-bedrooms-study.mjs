@@ -74,6 +74,16 @@ assert(status.wardrobePanels>=4,'at least two measured-room wardrobe fronts');
 assert(status.wardrobeRooms>=2);
 assert(status.readingDesks===1);
 assert(status.readingShelves===3);
+assert.equal(status.readingChairs,1);
+const writingDesk=unit.root.getObjectByName('STAGE5_READING_WALL_SIDE_DESK');
+assert(writingDesk);
+for(const [part,expected] of Object.entries({
+ 'walnut-writing-top':1,'open-frame-desk-leg':4,'open-frame-foot':2,
+ 'laptop-base':1,'laptop-display':1,'brass-dome-shade':1
+}))assert.equal(writingDesk.children.filter(mesh=>mesh.userData.part===part).length,expected,part);
+const bookcase=unit.root.getObjectByName('STUDY_IVORY_BOOKCASE');
+assert(bookcase);
+assert.equal(bookcase.children.filter(mesh=>mesh.userData.part==='diffused-task-strip').length,3);
 assert(status.roomPolygonsCertified===undefined);
 assert(status.bedroomRoomPolygonsCertified===false);
 assert(status.walkInClosetGeometryInvented===false);

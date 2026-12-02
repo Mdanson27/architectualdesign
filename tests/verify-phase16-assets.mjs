@@ -15,14 +15,20 @@ for(const r of BEDROOMS){
   for(const high of [false,true]){
     const bed=makeBed(r,{high});
     const duvet=bed.getObjectByName('draped ivory duvet');
-    const throwMesh=bed.getObjectByName('folded cocoa runner');
-    assert(duvet&&throwMesh&&bed.getObjectByName('oak reeding')?.isInstancedMesh);
+    const restyled=['G-BEDROOM','G-MAID'].includes(r.id);
+    const throwMesh=bed.getObjectByName(restyled?'olive bed runner':'folded cocoa runner');
+    assert(duvet&&throwMesh);
+    if(restyled){
+      assert(bed.getObjectByName('painted headboard wall panel'));
+      assert(bed.getObjectByName('landscape brass frame'));
+      assert.equal(!!bed.getObjectByName('burgundy folded runner'),r.id==='G-BEDROOM');
+    }else assert(bed.getObjectByName('oak reeding')?.isInstancedMesh);
     const count=o=>o.geometry.getAttribute('position').count;
     geometry.push(count(duvet));
     assert(new Box3().setFromObject(throwMesh).max.y>new Box3().setFromObject(duvet).max.y);
     assert.equal(bed.children.filter(o=>o.name==='plump cotton pillow').length,r.width<1.2?1:2);
-    assert.equal(bed.children.filter(o=>o.name==='split padded headboard').length,r.width<1.2?1:2);
-    assert.equal(bed.children.filter(o=>o.name==='carved semicircular relief').length,30);
+    assert.equal(bed.children.filter(o=>o.name===(r.id==='G-MAID'?'walnut headboard':'split padded headboard')).length,r.width<1.2?1:2);
+    assert.equal(bed.children.filter(o=>o.name==='carved semicircular relief').length,restyled?0:30);
     for(const side of r.sides)bedside(bed,side,0,glow('reading'),high,true,2.77);
     const bounds=new Box3().setFromObject(bed);
     assert([...bounds.min,...bounds.max].every(Number.isFinite));

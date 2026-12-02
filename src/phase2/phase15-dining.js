@@ -19,7 +19,7 @@ export function createPhase15Dining(id,{detail='high'}={}){
  }
  const wood=mat('warm-dark-walnut',0xffffff,.52);wood.map=grain();
  const topWood=mat('polished-dark-walnut-top',0xd1c4b9,.56);topWood.map=wood.map;
- const fabric=mat('warm-taupe-woven-upholstery',0x887463,.94),seam=mat('taupe-piping',0x877462,.95),foot=mat('recessed-dark-foot',0x362820,.78);
+ const fabric=mat('olive woven upholstery',0x777447,.94),seam=mat('olive piping',0x615f3e,.95),foot=mat('recessed-dark-foot',0x362820,.78);
  function mesh(g,name,geo,m,x=0,y=0,z=0){const o=new THREE.Mesh(geo,m);o.name=name;o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;}
  function rounded(g,name,w,h,d,r,m,x,y,z){return mesh(g,name,new RoundedBoxGeometry(w,h,d,high?4:2,Math.min(r,w/2,h/2,d/2)),m,x,y,z);}
  function surface(g,name,p,uv,ix,m){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();return mesh(g,name,geo,m);}

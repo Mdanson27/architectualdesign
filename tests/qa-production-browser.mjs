@@ -172,10 +172,10 @@ try{
  const phase15=await evaluate('window.__AutoMindsQA.phase15Status?.()??null');
  if(phase15){
   console.log('PHASE15H_LIVE_INTEGRATION',JSON.stringify(phase15));
-  if(!phase15.defaultOn||!phase15.rooms['G-SITTING'].installed||!phase15.rooms['G-DINING'].installed||phase15.visibleLegacy!==0||phase15.sourceCount<3||phase15.orientation.length!==8||phase15.orientation.some(o=>o.dot<.999)||phase15.colliders<12)
+  if(!phase15.defaultOn||!phase15.rooms['G-SITTING'].installed||!phase15.rooms['G-DINING'].installed||phase15.visibleLegacy!==0||phase15.sourceCount<3||phase15.orientation.length!==9||phase15.orientation.some(o=>o.dot<.999)||phase15.colliders<12)
    throw Error('Phase 15H mandatory room replacement or orientation gate: '+JSON.stringify(phase15));
   const ids=phase15.placed.map(p=>p.id);
-  for(const id of ['main-sofa','rest-sofa','paired-coffee-tables','six-seat-set','living-contour-rug','dining-woven-rug','dining-pendant-cluster'])if(!ids.includes(id))throw Error('Missing installed Phase 15H asset: '+id);
+  for(const id of ['main-sofa','entertainment-wall','rest-sofa','paired-coffee-tables','six-seat-set','living-contour-rug','dining-woven-rug','dining-pendant-cluster'])if(!ids.includes(id))throw Error('Missing installed Phase 15H asset: '+id);
   if(ids.filter(id=>id==='accent-chair').length!==2)throw Error('Expected two installed accent chairs');
   report.phase15h=phase15;
  }
@@ -215,7 +215,8 @@ try{
    stage5.addedPartitionWalls!==0||stage5.addedDoors!==0||
    stage5.walkInClosetGeometryInvented||!integratedStart.stage5BedroomsStudyIntegrated||
    stage5.sourceSupportedBedsFinished<1||stage5.headboardMoodLightStrips<1||
-   stage5.integratedBedsideShelves<2||stage5.sourceFloorProbesPassed<1)
+   stage5.integratedBedsideShelves<2||stage5.sourceFloorProbesPassed<1||
+   stage5.readingDesks!==1||stage5.readingChairs!==1||stage5.readingShelves!==3)
   throw Error('Stage 5 bedroom/reading furnishings must be source-backed and auto-on: '+
    JSON.stringify({stage5,integratedStart}));
  console.log('STAGE5_BEDROOMS_STUDY_PRODUCTION_AUTO_VISIBLE',JSON.stringify({
@@ -242,7 +243,7 @@ try{
     !stage6Initial.sourceDoorCollidersPreserved||
     !stage6Initial.sourceWallCollidersPreserved||
     stage6Initial.addedInternalWalls!==0||stage6Initial.addedDoors!==0||
-    stage6Initial.newShowerPartitionsCreated!==2||stage6Initial.illuminatedServiceMirrors!==6||
+    stage6Initial.newShowerPartitionsCreated!==3||stage6Initial.illuminatedServiceMirrors!==6||
     stage6Initial.newUnverifiedToiletsCreated!==0||
     stage6Initial.exactBathroomPolygonsCertified||
     !integratedStart.stage6WetAreasIntegrated||
@@ -798,7 +799,7 @@ try{
   if(!phase15&&(stage4Initial.phase14LibraryChairs!==stage4Initial.pieces.sittingChairs||stage4Initial.phase14Placements?.length!==stage4Initial.pieces.sittingChairs||stage4Initial.phase14Placements.some(p=>!p.floorSupported||!p.withinPriorEnvelope||p.floorCorners.length!==4)))throw Error('Phase 14 chair placement contract failed: '+JSON.stringify(stage4Initial.phase14Placements));
   console.log('PHASE14_POSITION_EVIDENCE',JSON.stringify(stage4Initial.phase14Placements));
   const integration=JSON.parse(await evaluate('JSON.stringify(window.__AutoMindsQA.phase14abcAudit())'));
-  if(integration.dining?.length!==6||integration.dining.some(p=>p.dot<.999)||integration.balcony?.length<2||integration.balcony.some(p=>p.dot<.999)||integration.furniture.systems.dining.libraryInstances!==7||!integration.furniture.systems.study?.libraryInstances||!Object.values(integration.floor.floorCoverage).some(p=>p.cutFragments>0))throw Error('Phase 14ABC live integration contract: '+JSON.stringify(integration));
+  if(integration.dining?.length!==6||integration.dining.some(p=>p.dot<.999)||integration.balcony?.length<2||integration.balcony.some(p=>p.dot<.999)||integration.furniture.systems.dining.libraryInstances!==7||!integration.furniture.systems.study?.rootVisible||!Object.values(integration.floor.floorCoverage).some(p=>p.cutFragments>0))throw Error('Phase 14ABC live integration contract: '+JSON.stringify(integration));
   if(!(phase15?['first-floor']:['ground-sitting','first-floor']).every(id=>integration.sofas?.some(s=>s.id===id&&s.oldMeshNotRendered&&s.collisionTransformPreserved&&s.visualWithinPriorBounds&&s.facingDot>.70)))throw Error('Actual sofa replacement failed: '+JSON.stringify(integration.sofas));
   const coffee=JSON.parse(await evaluate('JSON.stringify(window.__AutoMindsQA.summary().sittingRoomFurniture.coffeeReplacement)'));
   if(!coffee?.oldMeshNotRendered||!coffee.collisionTransformPreserved||!coffee.visualWithinPriorBounds)throw Error('Brief p15 family coffee table replacement failed: '+JSON.stringify(coffee));

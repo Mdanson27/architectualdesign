@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {fitSuiteBath,SUITE_FIXTURE_GUID} from './clara-master-bath.js';
 import {fittedAsset} from './phase14abc-integration.js';
 
 // These 200 mm horizontal proxy sheets span wet rooms at eye height.
@@ -49,18 +50,46 @@ export function installWetFittings({zone,group,origin,records,actualFloor,materi
   node.updateWorldMatrix(true,true);
   colliders.push({mesh,box:new THREE.Box3().setFromObject(node),category:'furniture',layer:{level:zone.level,name:zone.id}});
  }
- const cabinet=asset('floating-vanity',[-w/2,.37,-.405],[w/2,.845,-.01]);
+ const master=zone.id==='F-MASTER-BATH';
+ const stations=master?[-.414,.414]:[0];
+ for(const station of stations){
+ const width=master?.827:w;
+ const cabinet=asset('floating-vanity',[station-width/2,.37,-.405],[station+width/2,.845,-.01]);
+ for(const child of cabinet.children)if(child.userData.part==='drawer-front')child.material=materials.walnut;
  blocker(cabinet,cabinet.children[0]);
- asset('wall-mount-faucet',[-.134,.94,-.232],[.134,1.095,-.012]);
- function face(tag,wide,high,deep,m,cy,cz){
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(wide,high,deep),m);
-  mark(mesh,tag);mesh.position.set(0,cy,cz);mountGroup.add(mesh);return mesh;
+ asset('wall-mount-faucet',[station-.134,.94,-.232],[station+.134,1.095,-.012]);
+ const radius=master?.30:Math.min(.325,(w-.04)/2);
+ function mirror(tag,r,mat,depth){
+  const profile=new THREE.Shape();
+  if(master){
+   profile.moveTo(-r,-.40);profile.lineTo(r,-.40);profile.lineTo(r,.19);profile.absarc(0,.19,r,0,Math.PI,false);profile.closePath();
+  }else profile.absellipse(0,0,r,.405*(r/radius),0,Math.PI*2,false,0);
+  const mesh=new THREE.Mesh(new THREE.ShapeGeometry(profile,32),mat);mark(mesh,tag);
+  mesh.position.set(station,1.61,depth);mesh.rotation.y=Math.PI;mountGroup.add(mesh);
  }
- face('MIRROR_HALO',w-.035,.765,.018,materials.led,1.615,-.020);
- face('BRUSHED_MIRROR_RIM',w-.052,.747,.024,materials.brass,1.615,-.030);
- face('SERVICE_MIRROR',w-.076,.723,.014,materials.mirror,1.615,-.048);
+ mirror('BRUSHED_MIRROR_RIM',radius,materials.brass,-.032);
+ mirror('SERVICE_MIRROR',radius-.010,materials.mirror,-.034);
+ }
+ const sx=master?.79:w*.35;
+ const pendant=new THREE.Mesh(new THREE.CylinderGeometry(.044,.049,.159,20),materials.led);
+ mark(pendant,'OPAL_VANITY_PENDANT');pendant.position.set(sx,1.69,-.12);mountGroup.add(pendant);
+ const cord=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.64,8),materials.brass);
+ mark(cord,'PENDANT_STEM');cord.position.set(sx,2.09,-.12);mountGroup.add(cord);
+ const arm=new THREE.Mesh(new THREE.BoxGeometry(.018,.018,.13),materials.brass);
+ mark(arm,'PENDANT_WALL_ARM');arm.position.set(sx,2.408,-.061);mountGroup.add(arm);
+ for(const [i,height] of [.103,.14].entries()){
+  const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.023,.024,height,16),materials.amber);
+  mark(bottle,'AMBER_SOAP_BOTTLE');bottle.position.set((master?.69:w*.35)-i*.059,.846+height/2,-.11);mountGroup.add(bottle);
+  const cap=new THREE.Mesh(new THREE.BoxGeometry(.031,.018,.014),materials.bronze);mark(cap,'PUMP_TOP');
+  cap.position.copy(bottle.position);cap.position.y+=height/2+.009;mountGroup.add(cap);
+ }
  const light=new THREE.PointLight(0xffedd7,0,2.2,2);light.position.set(0,1.80,-.21);mountGroup.add(light);
  let screen=null;
+ const suiteSource=master&&records.find(r=>r.mesh?.userData.ifc?.guid===SUITE_FIXTURE_GUID);
+ if(suiteSource&&actualFloor(114.74,-13.08,zone.level)!==null){
+  screen=fitSuiteBath({group,origin,datum,materials,mark,blocker});
+  suiteSource.mesh.userData.suiteFittingReplaced=true;
+ }
  if(zone.id==='G-MAID-WC-SH'||zone.id==='G-BEDROOM-WC-SH'){
   const solid=zone.maid;
   const sx=solid?108.59:113.92,sz=solid?-11.42:-12.86;
@@ -75,5 +104,5 @@ export function installWetFittings({zone,group,origin,records,actualFloor,materi
    hardware.traverse(m=>{if(m.isMesh)mark(m,m.userData.component)});shower.add(hardware);
   }
  }
- return {light,screen:screen?.name||null,mount:[x,z],width:w};
+ return {light,screen:screen?.name||null,mount:[x,z],width:master?1.654:w,stations:stations.length};
 }

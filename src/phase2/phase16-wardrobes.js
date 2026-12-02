@@ -13,17 +13,28 @@ export const runs=[
   ['G-MAID',111.27,-11.48,1.68,.45,Math.PI,false]
 ];
 const glass=new T.MeshPhysicalMaterial({color:0xbba990,transparent:true,opacity:.15,depthWrite:false,roughness:.19,side:T.DoubleSide});
-export function wardrobe(parent,width,depth,height,display,strip){
+export function wardrobe(parent,width,depth,height,display,strip,id){
+  const guest=id==='G-BEDROOM',maid=id==='G-MAID';
+  const face=guest?finish.white:finish.oak;
   const bays=Math.max(2,Math.round(width/.63)),w=width/bays,front=depth/2;
   block(parent,'oak cabinet back',finish.wood,0,height/2,-front+.015,width,height,.03);
-  for(let i=0;i<=bays;i++)block(parent,'oak cabinet division',finish.oak,i*w-width/2,height/2,0,.025,height,depth);
+  for(let i=0;i<=bays;i++)block(parent,'oak cabinet division',face,i*w-width/2,height/2,0,.025,height,depth);
   for(let i=0;i<bays;i++){
     const x=(i+.5)*w-width/2;
-    block(parent,'closed bulk storage',finish.wood,x,.235,0,w-.03,.46,depth-.02);
-    for(let j=0;j<2;j++)block(parent,'integrated drawer',finish.oak,x,.54+.142*j,0,w-.035,.132,depth-.025);
-    block(parent,'upper cabinet',finish.oak,x,height-.19,0,w-.03,.36,depth-.015);
+    block(parent,'closed bulk storage',guest?face:finish.wood,x,.235,0,w-.03,.46,depth-.02);
+    for(let j=0;j<2;j++)block(parent,'integrated drawer',face,x,.54+.142*j,0,w-.035,.132,depth-.025);
+    block(parent,'upper cabinet',face,x,height-.19,0,w-.03,.36,depth-.015);
+    if((guest||maid)&&i===0){
+      for(let j=0;j<3;j++){
+        const y=.84+j*(height-1.36)/3;
+        block(parent,'open lit display shelf',face,x,y,0,w-.03,.029,depth-.025);
+        block(parent,'shelf diffuser',strip,x,y-.019,front-.05,w-.07,.008,.018);
+        for(let k=0;k<2;k++)block(parent,'stacked folded towels',finish.linen,x,y+.052+k*.065,-.012,w*.70,.062,depth*.66,.024);
+      }
+      continue;
+    }
     if(!display){
-      block(parent,'flush wardrobe door',finish.oak,x,(height+.77)/2,front-.015,w-.034,height-.80,.028);
+      block(parent,'flush wardrobe door',face,x,(height+.77)/2,front-.015,w-.034,height-.80,.028);
       block(parent,'bronze finger pull',finish.bronze,x+w*.31,1.25,front+.002,.015,.28,.023);
       continue;
     }
