@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {fitSuiteBath,SUITE_FIXTURE_GUID} from './clara-master-bath.js';
+import {installPlanToilet} from './plan-toilets.js';
 import {fittedAsset} from './phase14abc-integration.js';
 
 // These 200 mm horizontal proxy sheets span wet rooms at eye height.
@@ -58,18 +59,19 @@ export function installWetFittings({zone,group,origin,records,actualFloor,materi
  for(const child of cabinet.children)if(child.userData.part==='drawer-front')child.material=materials.walnut;
  blocker(cabinet,cabinet.children[0]);
  asset('wall-mount-faucet',[station-.134,.94,-.232],[station+.134,1.095,-.012]);
- const radius=master?.30:Math.min(.325,(w-.04)/2);
+ }
+ const radius=master?.55:Math.min(.325,(w-.04)/2);
  function mirror(tag,r,mat,depth){
   const profile=new THREE.Shape();
   if(master){
-   profile.moveTo(-r,-.40);profile.lineTo(r,-.40);profile.lineTo(r,.19);profile.absarc(0,.19,r,0,Math.PI,false);profile.closePath();
+   profile.moveTo(-r,-.40);profile.lineTo(r,-.40);profile.lineTo(r,.06);profile.absarc(0,.06,r,0,Math.PI,false);profile.closePath();
   }else profile.absellipse(0,0,r,.405*(r/radius),0,Math.PI*2,false,0);
   const mesh=new THREE.Mesh(new THREE.ShapeGeometry(profile,32),mat);mark(mesh,tag);
-  mesh.position.set(station,1.61,depth);mesh.rotation.y=Math.PI;mountGroup.add(mesh);
+  mesh.position.set(0,1.61,depth);mesh.rotation.y=Math.PI;mountGroup.add(mesh);
  }
  mirror('BRUSHED_MIRROR_RIM',radius,materials.brass,-.032);
  mirror('SERVICE_MIRROR',radius-.010,materials.mirror,-.034);
- }
+
  const sx=master?.79:w*.35;
  const pendant=new THREE.Mesh(new THREE.CylinderGeometry(.044,.049,.159,20),materials.led);
  mark(pendant,'OPAL_VANITY_PENDANT');pendant.position.set(sx,1.69,-.12);mountGroup.add(pendant);
@@ -97,12 +99,28 @@ export function installWetFittings({zone,group,origin,records,actualFloor,materi
   screen=new THREE.Mesh(new THREE.BoxGeometry(w,1.93,d),solid?materials.concrete:materials.screen);
   mark(screen,solid?'MAID_CONCRETE_SHOWER_RETURN':'CLEAR_SHOWER_RETURN');
   screen.position.set(sx-origin.x,datum+.965,sz-origin.z);group.add(screen);blocker(screen,screen);
-  if(!solid){
+  {
    const shower=new THREE.Group();group.add(shower);
-   shower.position.set(114.195-origin.x,datum,-13.17-origin.z);shower.rotation.y=Math.PI/2;
+      const wallX=solid?107.88:114.195,wallZ=solid?-11.22:-13.17;
+   shower.position.set(wallX-origin.x,datum,wallZ-origin.z);shower.rotation.y=solid?-Math.PI/2:Math.PI/2;
    const hardware=fittedAsset('shower-set',[-.14,.92,-.27],[.14,2.05,-.01]);
    hardware.traverse(m=>{if(m.isMesh)mark(m,m.userData.component)});shower.add(hardware);
   }
  }
- return {light,screen:screen?.name||null,mount:[x,z],width:master?1.654:w,stations:stations.length};
+ // The towel rail mounts on the joinery front and fits within its width.
+ if(!master){
+  const mat=new THREE.Mesh(new THREE.BoxGeometry(w*.76,.009,.34),materials.linenMat);
+  mark(mat,'WOVEN_BATH_MAT');mat.position.set(0,.031,-.65);mountGroup.add(mat);
+  const railY=.66,railZ=-.446;
+  const rail=new THREE.Mesh(new THREE.CylinderGeometry(.009,.009,w*.55,12),materials.brass);
+  mark(rail,'BRASS_TOWEL_RAIL');rail.rotation.z=Math.PI/2;rail.position.set(0,railY,railZ);mountGroup.add(rail);
+  for(const sx of [-w*.255,w*.255]){
+   const pin=new THREE.Mesh(new THREE.BoxGeometry(.017,.017,.048),materials.brass);
+   mark(pin,'TOWEL_RAIL_MOUNT');pin.position.set(sx,railY,railZ+.019);mountGroup.add(pin);
+  }
+  const towel=new THREE.Mesh(new THREE.BoxGeometry(w*.24,.20,.021),materials.ivory);
+  mark(towel,'FOLDED_HAND_TOWEL');towel.position.set(0,railY-.091,railZ-.011);mountGroup.add(towel);
+ }
+ const toilet=installPlanToilet({zone,group,origin,actualFloor,materials,mark,blocker});
+ return {toilet,light,screen:screen?.name||null,mount:[x,z],width:master?1.654:w,stations:stations.length};
 }

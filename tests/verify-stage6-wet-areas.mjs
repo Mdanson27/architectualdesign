@@ -69,6 +69,8 @@ assert(info.sourceWallTilePanels>=1);
 assert.equal(info.addedInternalWalls,0);
 assert.equal(info.addedDoors,0);
 assert.equal(info.newUnverifiedToiletsCreated,0);
+assert.equal(info.planLocatedToilets,4);
+for(const z of Object.values(info.sourceZoneAudit))assert.equal(z.newToiletsCreated,1);
 assert.equal(info.newShowerPartitionsCreated,2);
 assert.equal(info.exactBathroomPolygonsCertified,false);
 assert.equal(info.wetAreaWaterproofingCertified,false);

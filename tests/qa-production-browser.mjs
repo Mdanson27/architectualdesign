@@ -244,7 +244,8 @@ try{
     !stage6Initial.sourceWallCollidersPreserved||
     stage6Initial.addedInternalWalls!==0||stage6Initial.addedDoors!==0||
     stage6Initial.newShowerPartitionsCreated!==3||stage6Initial.illuminatedServiceMirrors!==6||
-    stage6Initial.newUnverifiedToiletsCreated!==0||
+    stage6Initial.newUnverifiedToiletsCreated!==0||stage6Initial.planLocatedToilets!==6||
+    Object.values(stage6Initial.sourceZoneAudit).some(z=>z.newToiletsCreated!==1||z.mirrorFrames!==1)||
     stage6Initial.exactBathroomPolygonsCertified||
     !integratedStart.stage6WetAreasIntegrated||
     stage6Initial.activeSourceWetZones<2||

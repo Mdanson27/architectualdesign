@@ -22,3 +22,9 @@ The upper family lounge occupies X 112.40–116.92 and Z -4.31–-0.15. Its exis
 ## Remaining at this checkpoint
 
 Install the six toilets and coordinated fittings, unify the master mirrors, fit upper seating and both lounge ceilings, run the geometry and browser tests, inspect each room, merge the checked branch and verify the conventional Pages address. Each implementation commit updates this file.
+
+## 2. Bathroom fixtures and mirrors
+
+Installed one skirted white ceramic WC with a cistern, closed soft-edged seat and flush button in each of the six S1 positions. The bowl and cistern share one collision envelope. Added towel rails, towels and mats to the five secondary vanities, and brass shower hardware to the maid’s existing shower bay. Combined the two master vanity mirrors above the two basins and removed the overlapping polished display face from the master bedroom reflector.
+
+The production build and the wet-area and bedroom unit tests passed. The browser scene reported exactly one toilet and one vanity mirror in every bathroom. Full route tests and visual inspection follow in the release checkpoint.
