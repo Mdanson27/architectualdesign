@@ -12,7 +12,7 @@ export const LIGHT15=Object.freeze({
  'linear-cove-light':{zone:'sitting',layer:'accent',anchor:'ceiling',kelvin:2800}
 });
 export const DINING_LIGHT15=Object.freeze({tableCentre:[114.80,-2.25],tableHeight:.77,referenceCeiling:2.7964774847,shadeGaps:[.75,.80,.85,.90],maxPointLights:2});
-export function createPhase15Light(id,{detail='high',ceilingHeight=DINING_LIGHT15.referenceCeiling,zone=LIGHT15[id]?.zone}={}){
+export function createPhase15Light(id,{detail='high',rings=false,ceilingHeight=DINING_LIGHT15.referenceCeiling,zone=LIGHT15[id]?.zone}={}){
  const spec=LIGHT15[id];if(!spec||!['high','low'].includes(detail)||!['sitting','dining'].includes(zone))throw Error('Invalid light asset');
  const high=detail==='high',g=new THREE.Group();g.name='PHASE15G_'+id;g.userData={assetId:id,detail,zone,layer:spec.layer,anchor:spec.anchor,kelvin:zone==='dining'?2700:spec.kelvin,clientApproved:false};
  const materials=[],emitters=[],lights=[];
@@ -32,17 +32,26 @@ export function createPhase15Light(id,{detail='high',ceilingHeight=DINING_LIGHT1
  function spot(name,x,y,z,target,power,angle=.65){
   const l=new THREE.SpotLight(zone==='dining'?0xffbd78:0xffc68e,0,5,angle,.65,2);l.name=name;l.position.set(x,y,z);l.target.position.set(...target);l.castShadow=false;l.userData.nominalIntensity=power;g.add(l,l.target);lights.push(l);return l;
  }
- if(id==='folded-glass-chandelier'){
+ if(id==='folded-glass-chandelier'&&rings){
+  cyl('bronze ceiling rose',.09,.09,.025,brass,0,-.012,0);
+  for(const [radius,y] of [[.45,-.40],[.31,-.54]]){
+   cyl('ribbed opaline glass drum',radius,radius,.135,glow('silk glass'),0,y,0);
+   for(const side of [-1,1])mesh('bronze shade rim',new THREE.CylinderGeometry(radius+.006,radius+.006,.014,high?48:20,1,true),brass,0,y+side*.067,0);
+   for(let i=0;i<3;i++){const a=i*2*Math.PI/3;tube('chandelier suspension',[[0,-.03,0],[radius*.53*Math.sin(a),y+.076,radius*.53*Math.cos(a)]],.004,brass);}
+  }
+ }else if(id==='folded-glass-chandelier'){
   cyl('brass ceiling rose',.09,.10,.04,brass,0,-.02,0);
   cyl('central suspension',.012,.012,.36,brass,0,-.21,0);
   const opal=glow('warm opal glass');
+  opal.color.setHex(0xf2e0c4);opal.roughness=.29;opal.metalness=.07;
+  const honey=glow('honey alabaster');honey.color.setHex(0xd9b78a);honey.roughness=.32;
   const disc=new THREE.SphereGeometry(1,high?24:14,high?16:10);
   for(const [tier,[radius,count,y]] of [[.32,12,-.42],[.24,10,-.55],[.13,7,-.66]].entries()){
    cyl('tier support',radius,radius,.016,brass,0,y+.034,0);
    for(let i=0;i<count;i++){
     const angle=(i+.45*tier)*2*Math.PI/count;
-    const petal=mesh('overlapping opal disc',disc,opal,radius*Math.sin(angle),y,radius*Math.cos(angle));
-    petal.scale.set(.097,.112,.028);petal.rotation.y=angle;petal.rotateX(.22);
+    const petal=mesh('overlapping opal disc',disc,(i+2*tier)%5===0?honey:opal,radius*Math.sin(angle),y,radius*Math.cos(angle));
+    petal.scale.set(.110,.120,.030);petal.rotation.y=angle;petal.rotateX(.22);
    }
   }
   point('chandelier-ambient',0,-.53,0,55);

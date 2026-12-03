@@ -1,3 +1,4 @@
+import {fitPowderTile} from './powder-room.js';
 import * as THREE from 'three';
 import {fitSuiteBath,SUITE_FIXTURE_GUID} from './clara-master-bath.js';
 import {installPlanToilet} from './plan-toilets.js';
@@ -52,18 +53,21 @@ export function installWetFittings({zone,group,origin,records,actualFloor,materi
   colliders.push({mesh,box:new THREE.Box3().setFromObject(node),category:'furniture',layer:{level:zone.level,name:zone.id}});
  }
  const master=zone.id==='F-MASTER-BATH';
+ const powder=zone.id==='G-POWDER-WC';
+ if(powder)fitPowderTile({group,records,origin,datum,mark});
+ const powderGreen=powder?new THREE.MeshStandardMaterial({color:0x596044,roughness:.66}):null;
  const stations=master?[-.414,.414]:[0];
  for(const station of stations){
  const width=master?.827:w;
  const cabinet=asset('floating-vanity',[station-width/2,.37,-.405],[station+width/2,.845,-.01]);
- for(const child of cabinet.children)if(child.userData.part==='drawer-front')child.material=materials.walnut;
+ for(const child of cabinet.children)if(child.userData.part==='drawer-front')child.material=powderGreen??materials.walnut;
  blocker(cabinet,cabinet.children[0]);
  asset('wall-mount-faucet',[station-.134,.94,-.232],[station+.134,1.095,-.012]);
  }
  const radius=master?.55:Math.min(.325,(w-.04)/2);
  function mirror(tag,r,mat,depth){
   const profile=new THREE.Shape();
-  if(master){
+  if(master||powder){
    profile.moveTo(-r,-.40);profile.lineTo(r,-.40);profile.lineTo(r,.06);profile.absarc(0,.06,r,0,Math.PI,false);profile.closePath();
   }else profile.absellipse(0,0,r,.405*(r/radius),0,Math.PI*2,false,0);
   const mesh=new THREE.Mesh(new THREE.ShapeGeometry(profile,32),mat);mark(mesh,tag);
@@ -91,6 +95,8 @@ export function installWetFittings({zone,group,origin,records,actualFloor,materi
  if(suiteSource&&actualFloor(114.74,-13.08,zone.level)!==null){
   screen=fitSuiteBath({group,origin,datum,materials,mark,blocker});
   suiteSource.mesh.userData.suiteFittingReplaced=true;
+  // Obsolete FU-013 basin and FU-014 mirror in the L-shaped north return.
+  for(const r of records)if(['2GTplVEPT4lhj30qVaLl23','3Fg7pWXjHCBBO1_vUwuve2'].includes(r.mesh.userData.ifc?.guid))r.mesh.userData.suiteFittingReplaced=true;
  }
  if(zone.id==='G-MAID-WC-SH'||zone.id==='G-BEDROOM-WC-SH'){
   const solid=zone.maid;

@@ -155,6 +155,12 @@ export function createStage8ExteriorLandscape({
   m.material=materials[i%2?'grassA':'grassB'];
   stats.mownLawnBands++;
  }
+ // Pale stepping stones parallel the outer side wall, on tested open lawn.
+ for(let i=0;i<21;i++){
+  const x=site.house.minX+.65+i*.75,z=site.house.minZ-1.77;
+  if(!certifiedClearLawn(x,z,.49))continue;
+  make(grounds,'LIMESTONE_STEPPER',new THREE.BoxGeometry(.66,.027,.92),materials.edging,x,base+.012,z);
+ }
  // Narrow permeable-LOOK perimeter grit, outside the original vehicle
  // slab/kerbs. It is decorative, not a tested soakaway or drain.
  for(const [tag,x,z0,z1] of [
@@ -179,7 +185,9 @@ export function createStage8ExteriorLandscape({
  const shrubPositions=[
   [108.6,zTop+1.30],[114.1,zTop+1.30],[119.6,zTop+1.30],
   [125.6,zTop+1.30],[132.6,zTop+1.30],
-  [108.5,zFront-1.55],[119.5,zFront-1.55]
+  [108.5,zFront-1.55],[119.5,zFront-1.55],
+  ...Array.from({length:12},(_,i)=>[site.house.minX+1.35*i,site.house.maxZ+1.84]),
+  ...Array.from({length:9},(_,i)=>[site.house.minX-1.86,site.house.minZ+i*1.43])
  ];
  for(const [x,z] of shrubPositions){
   if(!certifiedClearLawn(x,z,.47))continue;
@@ -193,7 +201,7 @@ export function createStage8ExteriorLandscape({
    const px=Math.cos(a)*rad,pz=Math.sin(a)*rad;
    make(g,'TROPICAL_FOLIAGE_GROUP',new THREE.SphereGeometry(.22,9,7),
     k%2?materials.brightLeaves:materials.leaves,px,.24+(k%2)*.06,pz)
-    .scale.set(1,.74,.83);
+    .scale.set(.57,1.45,.40);
    stats.shrubStems++;
   }
   // Flowering clusters and individual leaves share two instanced draws per bed.
@@ -203,7 +211,7 @@ export function createStage8ExteriorLandscape({
   for(let n=0;n<36;n++){
    const a=n*2.39996,r=.31*Math.sqrt((n+.5)/36);
    transform.position.set(r*Math.cos(a),.28+.17*(1-r/.36),r*Math.sin(a));
-   transform.scale.set(.116,.034,.052);transform.rotation.set(.42,a,.24);transform.updateMatrix();leaves.setMatrixAt(n,transform.matrix);
+   transform.scale.set(.21,.031,.061);transform.rotation.set(.42,a,.24);transform.updateMatrix();leaves.setMatrixAt(n,transform.matrix);
    if(n%2===0){
     transform.position.y+=.049;transform.scale.setScalar(1);transform.updateMatrix();flowers.setMatrixAt(n/2,transform.matrix);
    }

@@ -50,7 +50,7 @@ export function createPhase15Style(id,{detail='high'}={}){
    const ridge=Math.pow(.5+.5*Math.cos(field*Math.PI*36),5);
    const weave=.5+.5*Math.cos(i*Math.PI/2)*Math.cos(j*Math.PI/2);
    const diamond=Math.abs(((u*8+.5)%1)-.5)+Math.abs(((v*8+.5)%1)-.5);
-   const val=kind==='contour'?218-24*ridge+6*weave:kind==='dining'?219-19*Math.pow(.5+.5*Math.cos((Math.abs(x)+Math.abs(y))*Math.PI*20),5)+5*weave:kind==='pillow'?(diamond<.31?91:207)+5*weave:220+8*weave;
+   const val=kind==='contour'?218-24*ridge+6*weave:kind==='dining'?219-19*Math.pow(.5+.5*Math.cos((Math.abs(x)+Math.abs(y))*Math.PI*20),5)+5*weave:kind==='pillow'?(diamond<.31?210:234)+5*weave:220+8*weave;
    data[k]=val;data[k+1]=val*.973;data[k+2]=val*.925;data[k+3]=255;
   }
   const t=new THREE.DataTexture(data,n,n);t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;textures.push(t);return t;
@@ -88,7 +88,7 @@ export function createPhase15Style(id,{detail='high'}={}){
  }
  if(id==='cushion-set'){
   const patterned=mat('woven geometric cushion',0xffffff,.97);patterned.map=textile('pillow');
-  const variants=[[-.47,burgundy],[0,patterned],[.47,blue]];
+  const variants=[[-.47,green],[0,patterned],[.47,taupe]];
   for(const [x,m] of variants){const n=high?36:18,k=high?20:10,p=[],uv=[],ix=[],w=.43,h=.43,d=.17;
    for(let j=0;j<=k;j++){const t=-Math.PI/2+j*Math.PI/k;for(let i=0;i<=n;i++){const a=i*Math.PI*2/n,c=sp(Math.cos(t),.52);p.push(x+w/2*c*sp(Math.cos(a),.42),h/2+h/2*sp(Math.sin(t),.56),d/2*c*sp(Math.sin(a),.65));uv.push(i/n,j/k);}}
    for(let j=0;j<k;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;ix.push(a,b,a+1,b,b+1,a+1);}

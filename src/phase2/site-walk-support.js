@@ -51,6 +51,7 @@ export function createSiteWalkSupport(site,origin){
  // drive slabs or giant shrub collision boxes.
  root.traverse(obj=>{
   if(obj.userData?.stage8OutdoorObstacle!==true)return;
+  if(obj.userData.parkedVehicle){blockers.push({name:obj.name,box:new THREE.Box3().setFromObject(obj)});return;}
   const radius=obj.userData.collisionRadiusMetres;
   if(!Number.isFinite(radius)||radius<.05||radius>.6)return;
   const p=obj.getWorldPosition(new THREE.Vector3());

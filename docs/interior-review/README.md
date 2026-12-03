@@ -2,7 +2,9 @@
 
 [Open the public walkthrough](https://mdanson27.github.io/architectualdesign/actual-house.html)
 
-[Latest bathroom and family lounge review](bathrooms-and-family-lounge.md)
+[Clara’s revised room and landscape review](clara-second-review.md)
+
+[Previous bathroom and family lounge review](bathrooms-and-family-lounge.md)
 
 ![Eleven in-engine views of the reviewed rooms](walkthrough.jpg)
 

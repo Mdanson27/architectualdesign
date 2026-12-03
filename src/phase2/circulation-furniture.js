@@ -19,13 +19,13 @@ const CORRECTIONS=[
  {
   key:'first-floor',label:'Upstairs Family Room sofa',level:'first',
   name:'FU - 007',center:[115.02,-1.445],size:[2.15,3.3,1.3,2.0],
-  target:[114.72,-3.19],room:FAMILY_ROOM_FURNITURE_BOUNDS,
+  target:[114.72,-1.62],room:FAMILY_ROOM_FURNITURE_BOUNDS,
   reason:'Sofa centred inside the first-floor Family Room, away from the sliding balcony door and SW-022'
  },
  {
   key:'family-coffee-table',label:'Family Room coffee table',level:'first',
   name:'FU - 008',center:[114.44,-2.08],size:[1.06,1.35,.48,.76],
-  target:[114.72,-1.69],room:FAMILY_ROOM_FURNITURE_BOUNDS,
+  target:[114.72,-3.20],room:FAMILY_ROOM_FURNITURE_BOUNDS,
   reason:'Coffee table aligned in front of the sofa, entirely inside the Family Room'
  },
  {

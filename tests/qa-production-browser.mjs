@@ -176,9 +176,14 @@ try{
    throw Error('Phase 15H mandatory room replacement or orientation gate: '+JSON.stringify(phase15));
   const ids=phase15.placed.map(p=>p.id);
   for(const id of ['main-sofa','entertainment-wall','rest-sofa','paired-coffee-tables','six-seat-set','living-contour-rug','dining-woven-rug','dining-pendant-cluster'])if(!ids.includes(id))throw Error('Missing installed Phase 15H asset: '+id);
+  if(!ids.includes('curved-loveseat'))throw Error('Missing the third curved downstairs seat');
   if(ids.filter(id=>id==='accent-chair').length!==2)throw Error('Expected two installed accent chairs');
   report.phase15h=phase15;
  }
+ const clara=await evaluate('window.__AutoMindsQA.claraRevision()');
+ if(!clara.privacyWall||!clara.television||clara.laundryAppliances!==2||
+  clara.oldVanityAndMirror.length!==2||clara.oldVanityAndMirror.some(r=>r.visible))
+  throw Error('Interior partition, pantry or source vanity replacement failed: '+JSON.stringify(clara));
  const stage4Initial=JSON.parse(await evaluate(
   "JSON.stringify(window.__AutoMindsQA.stage4LivingDiningStatus())"));
  if(!stage4Initial?.productionIntegrated||stage4Initial.previewActivationRequired||
@@ -305,7 +310,7 @@ try{
     stage8Initial.lawnPercentage<=50||
     stage8Initial.builtNewBoundaryWalls!==0||
     stage8Initial.movedOriginalGate||
-    !stage8Initial.addedParkingShadeCanopy||stage8Initial.coveredParkingBays!==3||stage8Initial.canopyMasts!==2||
+    !stage8Initial.addedParkingShadeCanopy||stage8Initial.coveredParkingBays!==3||stage8Initial.canopyMasts!==4||stage8Initial.demoCars!==2||
     stage8Initial.addedSurfaceDrainagePipework||
     stage8Initial.shrubClusters<5||
     stage8Initial.pathwayBollards<3||
@@ -802,7 +807,7 @@ try{
   const integration=JSON.parse(await evaluate('JSON.stringify(window.__AutoMindsQA.phase14abcAudit())'));
   if(integration.dining?.length!==6||integration.dining.some(p=>p.dot<.999)||integration.balcony?.length<2||integration.balcony.some(p=>p.dot<.999)||integration.furniture.systems.dining.libraryInstances!==7||!integration.furniture.systems.study?.rootVisible||!Object.values(integration.floor.floorCoverage).some(p=>p.cutFragments>0))throw Error('Phase 14ABC live integration contract: '+JSON.stringify(integration));
   if(!(phase15?['first-floor']:['ground-sitting','first-floor']).every(id=>integration.sofas?.some(s=>s.id===id&&s.oldMeshNotRendered&&s.collisionTransformPreserved&&s.visualWithinPriorBounds&&s.facingDot>.70)))throw Error('Actual sofa replacement failed: '+JSON.stringify(integration.sofas));
-  if(!integration.sofas?.some(s=>s.id==='first-floor'&&s.asset==='ivory-walnut-curved-sofa'))
+  if(!integration.sofas?.some(s=>s.id==='first-floor'&&s.asset==='burgundy-family-sofa'))
    throw Error('The upstairs family room must contain the reference curved sofa');
   const coffee=JSON.parse(await evaluate('JSON.stringify(window.__AutoMindsQA.summary().sittingRoomFurniture.coffeeReplacement)'));
   if(!coffee?.oldMeshNotRendered||!coffee.collisionTransformPreserved||!coffee.visualWithinPriorBounds)throw Error('Brief p15 family coffee table replacement failed: '+JSON.stringify(coffee));

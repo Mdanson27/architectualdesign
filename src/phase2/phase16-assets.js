@@ -1,3 +1,4 @@
+import {houndstooth,mural} from './clara-textiles.js';
 import {olive,claret,blue,teal,landscapeMaterial} from './clara-finishes.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -81,19 +82,25 @@ function relief(g,w,z,high){
 export function makeBed(room,{high=true}={}){
   const g=new T.Group(),{width:w,length:l}=room, back=-l/2;
   const maid=room.id==='G-MAID',guest=room.id==='G-BEDROOM';
+  const master=room.id==='F-MASTER';
   if(maid){
     for(const sx of [-1,1])for(const sz of [-1,1])
       block(g,'walnut bed foot',finish.wood,sx*(w/2-.085),.103,sz*(l/2-.10),.068,.206,.072,.012);
     block(g,'walnut bed rail',finish.wood,0,.245,0,w,.205,l,.025);
   }else{
     block(g,'recessed shadow plinth',finish.wood,0,.085,0,w-.16,.17,l-.17,.05);
-    block(g,'low upholstered rail',guest?finish.linen:finish.taupe,0,.225,0,w,.27,l,.115);
+    block(g,'low upholstered rail',guest||master?finish.linen:finish.taupe,0,.225,0,w,.27,l,.115);
   }
   block(g,'piped mattress',finish.linen,0,.451,.015,w-.055,.28,l-.08,.10);
   const span=w*.97, count=w<1.2?1:2;
   for(let i=0;i<count;i++){
     const x=(i+.5-count/2)*span/count;
-    block(g,maid?'walnut headboard':'split padded headboard',maid?finish.wood:guest?finish.linen:finish.taupe,x,.83,back-.02,span/count-.016,.78,.14,maid?.016:.063);
+    if(master){
+      const curved=new T.Shape();const q=w*.52;
+      curved.moveTo(-q,.35);curved.lineTo(q,.35);curved.lineTo(q,1.17);
+      curved.bezierCurveTo(q,1.56,q*.68,1.53,q*.32,1.36);curved.bezierCurveTo(-q*.21,1.10,-q*.64,1.32,-q,1.05);curved.closePath();
+      const panel=mesh(g,'split padded headboard',new T.ExtrudeGeometry(curved,{depth:.055,bevelEnabled:true,bevelThickness:.015,bevelSize:.014,bevelSegments:3}),i?finish.throw:finish.linen,0,0,back+(i?.003:-.07));panel.scale.x=i?1:-1;
+    }else block(g,maid?'walnut headboard':'split padded headboard',maid?finish.wood:guest?finish.linen:finish.taupe,x,.83,back-.02,span/count-.016,.78,.14,maid?.016:.063);
     const pillow=cushion(g,'plump cotton pillow',finish.white,x,.675,back+.35,span/count*.92,.245,.45,high);
     pillow.rotation.x=-.14;pillow.rotation.y=i?.027:-.036;
   }
@@ -110,6 +117,13 @@ export function makeBed(room,{high=true}={}){
   }
   surface(g,'draped ivory duvet',finish.white,high?48:30,high?32:20,
     (u,v)=>cloth(u,start+v*(end-start),0));
+  if(master){
+    surface(g,'houndstooth coverlet',houndstooth,high?48:30,18,(u,v)=>cloth(u,l*(.03+v*.37),.012));
+    surface(g,'burgundy bed throw',claret,high?48:30,12,(u,v)=>cloth(u,l*(.15+v*.16),.026));
+    const accent=cushion(g,'checked pillow',houndstooth,0,.756,back+.47,.37,.31,.143,high);accent.rotation.x=-.16;
+    block(g,'tree mural',mural,0,1.46,back-.116,2.08,2.68,.024,.011);
+    return g;
+  }
   surface(g,guest||maid?'olive bed runner':'folded cocoa runner',guest||maid?olive:finish.throw,high?48:30,12,
     (u,v)=>cloth(u,l*(.17+v*.18),.015+.009*Math.exp(-Math.pow((v-.10)*10,2))));
   const wallWidth=room.id==='F-MASTER'?2.08:room.id==='G-BEDROOM'?1.60:room.id==='F-BEDROOM-3'?1.67:Math.max(w+.35,1.7);

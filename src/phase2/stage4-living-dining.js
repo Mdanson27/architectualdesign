@@ -346,23 +346,23 @@ export function createStage4LivingDining({
    if(stage4Rug('F-FAMILY',x,z,2.12,1.53,y,'family'))
     pieces.firstFloorRug++;
    pieces.familyChairs=0;
-   for(const positions of [[[116.13,-1.39],[116.22,-1.55],[116.03,-1.66]],[[113.23,-1.45],[113.32,-1.56],[113.43,-1.45]]]){
-    const chair=createPhase15Seating('accent-chair',{detail:'low'});
+   for(const positions of [[[116.12,-3.00],[116.14,-3.22]],[[113.22,-3.04],[113.16,-3.24]]]){
+    const chair=createPhase15Seating('accent-chair',{detail:'low',family:true});
     for(const [sx,sz] of positions){
      const fy=getFloor('F-FAMILY',sx,sz);
      if(fy===null||!allowPlacement('F-FAMILY',sx,sz,.79,.79,fy,{checkFurniture:false}))continue;
-     chair.position.set(...local(sx,fy+.014,sz));chair.rotation.y=faceTarget(sx,sz,x,z);
+     chair.position.set(...local(sx,fy+.014,sz));chair.rotation.y=faceTarget(sx,sz,114.66,-4.26);
      const b=new THREE.Box3().setFromObject(chair,true);
      const corners=[b.min.x,b.max.x].flatMap(cx=>[b.min.z,b.max.z].map(cz=>floorSampler(cx,cz,3.3)?.y));
      const blocked=records.some(r=>r.box&&r.layer?.level==='first'&&['walls','doors','windows','columns','furniture'].includes(r.category)&&!sofaSystem.sourceSet?.has(r)&&r.mesh.visible&&b.intersectsBox(r.box));
      if(blocked||corners.some(v=>!Number.isFinite(v)||Math.abs(v-fy)>.045)||sofaSystem.colliders.some(r=>r.layer?.level==='first'&&b.intersectsBox(r.box)))continue;
-     addFamilyAsset(chair);recordCollider(chair,'F-FAMILY','olive-chair',b);pieces.familyChairs++;break;
+     addFamilyAsset(chair);recordCollider(chair,'F-FAMILY','ivory-family-chair',b);pieces.familyChairs++;break;
     }
     if(!chair.parent)chair.userData.dispose();
    }
    const top=ceilingSampler(c.x,c.z,3.3)?.y;
    if(Number.isFinite(top)&&top-y>2.66){
-    familyChandelier=createPhase15Light('folded-glass-chandelier',{detail:'low'});
+    familyChandelier=createPhase15Light('folded-glass-chandelier',{detail:'low',rings:true});
     familyChandelier.position.set(c.x,top-.045,c.z);addFamilyAsset(familyChandelier);
     // The existing family circuit supplies the light at its original intensity.
     for(const emitter of familyChandelier.userData.lights)emitter.removeFromParent();
