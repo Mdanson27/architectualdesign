@@ -144,6 +144,11 @@ stage8.dispose();
 assert(!site.root.children.includes(stage8.root));
 assert.equal(JSON.stringify(site.access),access);
 const original=fs.readFileSync('src/phase2/actual-house.js','utf8');
+const sourceElements=JSON.parse(fs.readFileSync('public/ifc/house/source-elements.json','utf8'));
+assert.equal(sourceElements['0VtapmhsH3R8JcLVDUJ57p'].name,'RT - 003');
+assert.equal(sourceElements['0VtapmhsH3R8JcLVDUJ57p'].type,'IFCBUILDINGELEMENTPROXY');
+assert(original.includes("mesh.name===SOURCE_ROOF_GUID&&layer.level==='second'&&layer.category==='proxies'"));
+assert(original.includes("roof:material('#a64c38'"));
 assert(original.includes('state.stage8ExteriorLandscape=createStage8ExteriorLandscape({'));
 assert(original.indexOf('state.stage8ExteriorLandscape=createStage8ExteriorLandscape(')<
  original.indexOf('state.siteWalk=createSiteWalkSupport('));

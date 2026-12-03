@@ -296,6 +296,9 @@ try{
    originalGuardsRetained:true,sourceIFCUnmodified:true,
    userMustEnableStage:false
  }));
+ const roofFinish=await evaluate('window.__AutoMindsQA.sourceRoofFinishStatus()');
+ if(roofFinish.guid!=='0VtapmhsH3R8JcLVDUJ57p'||roofFinish.category!=='proxies'||roofFinish.level!=='second'||!roofFinish.applied||!roofFinish.tag||!roofFinish.hasTileMap||!roofFinish.hasBumpMap||roofFinish.color!=='a64c38'||!roofFinish.uvSpan.every(v=>Number.isFinite(v)&&v>8))throw Error('Actual IFC roof did not receive projected terracotta tiles: '+JSON.stringify(roofFinish));
+ console.log('SOURCE_ROOF_TERRACOTTA_VERIFIED',JSON.stringify(roofFinish));
  const stage8Initial=JSON.parse(await evaluate(
   "JSON.stringify(window.__AutoMindsQA.stage8ExteriorLandscapeStatus())"));
  if(!stage8Initial?.productionIntegrated||stage8Initial.previewActivationRequired||

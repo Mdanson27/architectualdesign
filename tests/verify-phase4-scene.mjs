@@ -24,7 +24,26 @@ assert.equal(sitePlan.depth,25);
 assert.equal(trees.length,3);
 assert.equal(named('S1_DUST_BIN').length,2);
 assert.equal(named('ELEVATION_SUPPORTED_FRONT_PLANTER').length,2);
-assert.equal(named('S1_FRONT_PLANTING').length,8);
+// The same two original beds now contain dense instanced plants instead of
+// eight separate spheres. Verify real instance counts and every plant's
+// footprint, not the number of draw calls.
+const frontPlanting=named('S1_FRONT_PLANTING'),frontAccents=named('S1_FRONT_BURGUNDY_BORDER');
+const plantedBeds=named('ELEVATION_SUPPORTED_FRONT_PLANTER');
+assert.equal(frontPlanting.length,2);
+assert.equal(frontAccents.length,2);
+for(let i=0;i<plantedBeds.length;i++){
+ const bed=plantedBeds[i],expected=Math.ceil(bed.geometry.parameters.width/.32);
+ const matrix=new THREE.Matrix4(),p=new THREE.Vector3();
+ for(const [mesh,perPlant] of [[frontPlanting[i],5],[frontAccents[i],3]]){
+  assert(mesh.isInstancedMesh);
+  assert.equal(mesh.count,expected*perPlant);
+  for(let j=0;j<mesh.count;j++){
+   mesh.getMatrixAt(j,matrix);p.setFromMatrixPosition(matrix);
+   assert(Math.abs(p.x-bed.position.x)<=bed.geometry.parameters.width/2&&Math.abs(p.z-bed.position.z)<=bed.geometry.parameters.height/2,'front planting must remain within original bed');
+  }
+ }
+}
+assert(frontPlanting.reduce((sum,mesh)=>sum+mesh.count,0)>=150,'dense green front borders');
 assert.equal(named('FRONT_PLANTER_EDGE').length,2);
 assert.equal(named('PARKING_BAY_SEPARATOR').length,2);
 assert.equal(named('PAVED_AREA_LEFT_KERB').length,1);

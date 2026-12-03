@@ -18,11 +18,11 @@ export const sitePlan = Object.freeze({
 
 const M=(color,roughness=.91,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 const mat={
- turf:M('#83a77b'),turfLight:M('#91b285'),gravel:M('#a69d89'),
- mulch:M('#746352'),kerb:M('#bfb5a5'),road:M('#747a74'),
- boundary:M('#dcd7cb'),coping:M('#c2b9a8'),frame:M('#444e4b',.66,.32),
+ turf:M('#547d36'),turfLight:M('#709448'),gravel:M('#a69d89'),
+ mulch:M('#514332'),kerb:M('#d5d4cf'),road:M('#747a74'),
+ boundary:M('#eeeae3'),coping:M('#d3d0c9'),frame:M('#303735',.66,.32),
  trunk:M('#94704e'),leaf:M('#457f52'),leaf2:M('#5e9363'),
- paving:M('#d3c9b8'),mark:M('#f8f3e7'),stone:M('#b4aea2')
+ paving:M('#c8c9c9'),mark:M('#f8f3e7'),stone:M('#b4aea2')
 };
 const box=(p,w,h,d,x,y,z,material,name)=>{
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
@@ -35,10 +35,10 @@ const tube=(p,r,h,x,y,z,material,sides=10)=>{
 };
 function lawnTexture(){
  const c=document.createElement('canvas');c.width=c.height=512;
- const p=c.getContext('2d');p.fillStyle='#e2f2d9';p.fillRect(0,0,512,512);
- for(let i=0;i<6000;i++){
+ const p=c.getContext('2d');p.fillStyle='#d5e5b4';p.fillRect(0,0,512,512);
+ for(let i=0;i<14000;i++){
   const x=(i*127.41)%512,y=(i*217.37)%512;
-  p.fillStyle=i%4===0?'rgba(55,91,51,.17)':i%3===0?'rgba(248,255,242,.18)':'rgba(78,126,69,.08)';
+  p.fillStyle=i%4===0?'rgba(42,70,24,.30)':i%3===0?'rgba(248,255,215,.30)':'rgba(87,130,42,.19)';
   p.fillRect(x,y,.7,3.8+(i%3));
  }
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
@@ -48,13 +48,13 @@ function lawnTexture(){
 }
 function paverTexture(){
  const c=document.createElement('canvas');c.width=c.height=512;
- const ctx=c.getContext('2d');ctx.fillStyle='#d2cabd';ctx.fillRect(0,0,512,512);
+ const ctx=c.getContext('2d');ctx.fillStyle='#9b9d9e';ctx.fillRect(0,0,512,512);
  const rows=8,cols=5,dy=512/rows,dx=512/cols;
  for(let row=0;row<rows;row++)for(let col=-1;col<=cols;col++){
   const x=col*dx+(row%2)*dx/2,y=row*dy;
-  ctx.fillStyle=['#c8c1b5','#d9d2c7','#bbb5a9','#d1cabd'][(row+col+40)%4];
+  ctx.fillStyle=['#bfc1c3','#d0d1d2','#a8abad','#c5c7c8'][(row+col+40)%4];
   ctx.fillRect(x+2,y+2,dx-4,dy-4);
-  ctx.strokeStyle='#999285';ctx.lineWidth=1;ctx.strokeRect(x+2,y+2,dx-4,dy-4);
+  ctx.strokeStyle='#85898a';ctx.lineWidth=1;ctx.strokeRect(x+2,y+2,dx-4,dy-4);
  }
  const map=new THREE.CanvasTexture(c);
  map.colorSpace=THREE.SRGBColorSpace;
@@ -62,7 +62,7 @@ function paverTexture(){
  map.anisotropy=2;
  return map;
 }
-function slab(parent,materials,cx,cz,w,d,y,name,textureScale=.6){
+function slab(parent,materials,cx,cz,w,d,y,name,textureScale=.30){
  const m=materials.clone();const uv=paverTexture();
  uv.repeat.set(Math.max(.15,w/(5*textureScale)),Math.max(.15,d/(8*textureScale*.5)));
  m.map=uv;m.needsUpdate=true;
@@ -298,12 +298,16 @@ export function createCuratedSiteContext(scene,origin){
   bed.rotation.x=-Math.PI/2;bed.position.set(bedCfg.cx,surface+.028,bedCfg.cz);
   bed.name='ELEVATION_SUPPORTED_FRONT_PLANTER';root.add(bed);
   box(root,bedCfg.w,.13,.075,bedCfg.cx,surface+.06,bedCfg.cz+bedCfg.d/2,mat.kerb,'FRONT_PLANTER_EDGE');
-  for(let i=0;i<4;i++){
-   const x=bedCfg.cx-bedCfg.w/2+(i+.5)*bedCfg.w/4,z=bedCfg.cz;
-   const plant=new THREE.Mesh(new THREE.SphereGeometry(.32+(i%2)*.05,8,6),i%2?mat.leaf2:mat.leaf);
-   plant.scale.y=.67;plant.position.set(x,surface+.27,z);plant.name='S1_FRONT_PLANTING';
-   root.add(plant);
+  const foliage=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,5),mat.leaf2,Math.ceil(bedCfg.w/.32)*5);
+  const wine=new THREE.MeshStandardMaterial({color:'#792b38',roughness:.92});
+  const accents=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,5),wine,Math.ceil(bedCfg.w/.32)*3);
+  const pose=new THREE.Object3D(),n=Math.ceil(bedCfg.w/.32);
+  for(let i=0;i<n;i++){
+   const x=bedCfg.cx-bedCfg.w/2+(i+.5)*bedCfg.w/n,z=bedCfg.cz;
+   for(let j=0;j<5;j++){const angle=j*Math.PI*2/5;pose.position.set(x+.10*Math.cos(angle),surface+.20+(i%4===0?.19:0),z+.10*Math.sin(angle));pose.scale.set(.10,i%4===0?.36:.20,.036);pose.rotation.set(.35*Math.sin(angle),angle,.35*Math.cos(angle));pose.updateMatrix();foliage.setMatrixAt(i*5+j,pose.matrix);}
+   for(let j=0;j<3;j++){const angle=j*Math.PI*2/3;pose.position.set(x+.07*Math.cos(angle),surface+.12,z+.19);pose.scale.set(.055,.14,.024);pose.rotation.set(.28*Math.sin(angle),angle,.28*Math.cos(angle));pose.updateMatrix();accents.setMatrixAt(i*3+j,pose.matrix);}
   }
+  foliage.name='S1_FRONT_PLANTING';accents.name='S1_FRONT_BURGUNDY_BORDER';root.add(foliage,accents);
  }
  // Fire point and two dust bins stay on the grass, away from vehicle
  // entrances and the three source-plan parking bays.

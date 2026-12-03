@@ -166,13 +166,38 @@ function material(color,roughness=.7,metalness=0,map=null,extra={}){
  return new THREE.MeshStandardMaterial({color,roughness,metalness,map,side:THREE.DoubleSide,...extra});
 }
 // Repeating terracotta roof courses, applied without changing IFC geometry.
-function roofTileTexture(){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');ctx.fillStyle='#68342b';ctx.fillRect(0,0,128,128);for(let row=0;row<4;row++)for(let col=-1;col<4;col++){const x=col*43+(row%2)*21.5,y=row*32;const g=ctx.createLinearGradient(x,y,x+43,y);g.addColorStop(0,'#693029');g.addColorStop(.25,'#a95e4b');g.addColorStop(.63,'#954938');g.addColorStop(1,'#663029');ctx.fillStyle=g;ctx.fillRect(x+1,y+1,41,29);ctx.fillStyle='#542a25';ctx.fillRect(x,y+29,43,3);ctx.fillStyle='#bb7860';ctx.fillRect(x+2,y+2,39,1);}const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(2,1.8);map.anisotropy=4;return map;}
+function roofTileTexture(){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#56504c';ctx.fillRect(0,0,256,256);
+ // Neutral tonal map multiplied by the terracotta material. Four staggered
+ // courses per square metre with alternating pan ridges and overlap shadows.
+ for(let row=0;row<4;row++)for(let col=-1;col<4;col++){
+  const x=col*85+(row%2)*42.5,y=row*64;
+  const ridge=ctx.createLinearGradient(x,y,x+85,y);
+  for(const [at,value] of [[0,'#777777'],[.18,'#b7b7b7'],[.40,'#eeeeee'],[.67,'#cccccc'],[1,'#777777']])ridge.addColorStop(at,value);
+  ctx.fillStyle=ridge;ctx.fillRect(x+1,y+1,83,59);
+  ctx.fillStyle='#646464';ctx.fillRect(x,y+60,85,4);
+  ctx.fillStyle='#e5e5e5';ctx.fillRect(x+3,y+2,79,2);
+ }
+ const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+ map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=8;return map;
+}
+const SOURCE_ROOF_GUID='0VtapmhsH3R8JcLVDUJ57p';
+function applyRoofFinish(mesh){
+ const p=mesh.geometry.attributes.position,uv=new Float32Array(p.count*2),v=new THREE.Vector3();
+ // Project in actual model metres rather than relying on missing or
+ // degenerate IFC UVs. Keep the original positions, normals and indices.
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);uv[i*2]=v.x/.96;uv[i*2+1]=v.z/.84;}
+ mesh.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+ mesh.material=mat.roof;mesh.userData.sourceRoofFinish=true;
+}
 const roofTiles=roofTileTexture();
 const mat={
  wall:material('#f5f3ee',.94,0),
  feature:material('#e8dcc9',.94,0),
  floor:material('#f4ede2',.29,0,maps.marble),
- roof:material('#ffffff',.88,0,roofTiles,{bumpMap:roofTiles,bumpScale:.025}),
+ roof:material('#a64c38',.86,0,roofTiles,{bumpMap:roofTiles,bumpScale:.017}),
+ facadeStone:material('#c5b49c',.89,0,maps.stone),
  structure:material('#eeece6',.91,0),
  oak:material('#d5b392',.75,0,maps.wood),
  walnut:material('#7f5036',.58,0,maps.wood),
@@ -390,10 +415,17 @@ function annotateMesh(mesh,layer){
  mesh.geometry.computeBoundingBox();
  mesh.updateWorldMatrix(true,false);
  const box=new THREE.Box3().setFromObject(mesh);
- // Sloping / uppermost slabs read as a roof in the source, not as marble tiles.
+ // The manifest indexes RT - 003 as the sole roof-level IFC proxy.
+ // Flat upper slabs are white fascia/soffit, never terracotta roof tiles.
  const extent=box.getSize(new THREE.Vector3());
- if(layer.category==='slabs' && box.min.y>5.4 && extent.x>1.1 && extent.z>1.1){
-  mesh.material=mat.roof;
+ if(mesh.name===SOURCE_ROOF_GUID&&layer.level==='second'&&layer.category==='proxies')applyRoofFinish(mesh);
+ else if(layer.category==='slabs'&&box.min.y>5.4&&extent.x>1.1&&extent.z>1.1)mesh.material=mat.structure;
+ // Restrained stone on full-height external columns only; avoid thin
+ // decorative IFC components, balcony rails and interior columns.
+ if(layer.category==='columns'&&extent.y>2.2&&extent.x>=.16&&extent.x<=.7&&extent.z>=.16&&extent.z<=.7){
+  const centre=box.getCenter(new THREE.Vector3()).add(state.origin);
+  if(centre.x>=106&&centre.x<=123&&centre.z>=-14.7&&centre.z<=1.6&&
+    (centre.x>121.9||centre.z>.65||centre.x<106.65))mesh.material=mat.facadeStone;
  }
  const record={mesh,layer,box,category:layer.category};
  state.meshes.push(record);
@@ -2501,6 +2533,13 @@ if(isLocalQA){
   stage6WetAreasStatus:()=>state.stage6WetAreas?.status()??null,
   stage7StairsBalconiesLightingStatus:()=>state.stage7StairsBalconiesLighting?.status()??null,
   stage8ExteriorLandscapeStatus:()=>state.stage8ExteriorLandscape?.status()??null,
+  sourceRoofFinishStatus:()=>{
+   const rec=state.meshes.find(r=>r.mesh.userData.ifc?.guid===SOURCE_ROOF_GUID),m=rec?.mesh;
+   const uv=m?.geometry.attributes.uv;
+   let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity;
+   if(uv)for(let i=0;i<uv.count;i++){minU=Math.min(minU,uv.getX(i));maxU=Math.max(maxU,uv.getX(i));minV=Math.min(minV,uv.getY(i));maxV=Math.max(maxV,uv.getY(i));}
+   return {guid:m?.userData.ifc.guid,category:rec?.category,level:rec?.layer.level,applied:m?.material===mat.roof,tag:m?.userData.sourceRoofFinish===true,hasTileMap:!!m?.material?.map,hasBumpMap:!!m?.material?.bumpMap,color:m?.material?.color?.getHexString(),uvSpan:[maxU-minU,maxV-minV]};
+  },
   auditWetFixtureCandidates:()=>{
    // Diagnostic ONLY: dimensions, names and location from loaded source IFC.
    // Furniture is NOT presumed to be a sanitary fixture without a validated
