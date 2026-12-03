@@ -97,10 +97,27 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
       spindle(sconce,'bronze sconce back plate',finish.bronze,0,0,0,.10,.10,.026,24).rotation.x=Math.PI/2;
       const globe=new T.Mesh(new T.SphereGeometry(.087,18,12),channels.accent);
       globe.name='opal wall light';globe.position.z=.067;sconce.add(globe);
-      const seat=world(zone,'master sitting area',113.64,y,-5.57,.50);
+      const screenMaterial=new T.MeshStandardMaterial({color:0x101114,roughness:.23});
+       const openings=records.filter(q=>q.layer?.level==='first'&&q.box&&(['doors','windows'].includes(q.category)||/^(DOO|WD)\s*-/i.test(q.mesh?.userData.ifc?.name??'')));
+       const wallRecords=records.filter(q=>q.layer?.level==='first'&&q.category==='walls'&&q.box);
+       for(const tx of [118.47,117.80,116.80,115.68,114.24]){
+        const tz=-9.24,probe=new T.Box3(new T.Vector3(tx-.72-origin.x,y+.70,tz-.09-origin.z),new T.Vector3(tx+.72-origin.x,y+1.80,tz+.14-origin.z));
+        if(openings.some(q=>q.box.clone().expandByScalar(.09).intersectsBox(probe)))continue;
+        if(![-.63,0,.63].every(dx=>[.82,1.65].every(dy=>wallRecords.some(q=>q.box.distanceToPoint(new T.Vector3(tx+dx-origin.x,y+dy,tz-origin.z))<.14))))continue;
+        const tv=world(zone,'master television wall',tx,y,tz+.075);
+        block(tv,'master television',screenMaterial,0,1.37,.039,1.35,.76,.047,.012);
+        block(tv,'master screen glass',screenMaterial,0,1.37,.066,1.31,.72,.008);
+        const console=block(tv,'slim walnut media console',finish.wood,0,.45,.15,1.34,.22,.28,.035);collider(console);break;
+       }
+       for(const [dx,dz] of [[119.52,-8.93],[119.52,-5.12]]){
+        const height=(ceiling(dx,dz,3.3)??(y+2.78))-y-.12;if(height<2.1||height>3.3)continue;
+        const panel=world(zone,'master full-height curtain',dx,y,dz,-Math.PI/2);curtain(panel,.56,height,high,false,true);
+        block(panel,'curtain track',finish.bronze,0,height+.065,0,.61,.028,.035);
+       }
+       const seat=world(zone,'master sitting area',113.64,y,-5.57,.50);
       const carpet=spindle(seat,'round woven sitting rug',finish.weave,0,.052,0,.90,.90,.014,high?52:28);
       carpet.scale.z=1.06;
-      const chaise=lounge(seat,high);collider(chaise);
+      const chaise=lounge(seat,high);chaise.scale.setScalar(.78);chaise.name='master compact ivory chair';collider(chaise);
       const table=group(seat,'pedestal side table',.73,0,.16);
       spindle(table,'tapered oak base',finish.wood,0,.17,0,.07,.15,.32);
       spindle(table,'round wood top',finish.oak,0,.35,0,.22,.22,.035,28);collider(table);

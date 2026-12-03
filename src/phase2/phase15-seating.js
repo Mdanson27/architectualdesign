@@ -24,7 +24,7 @@ export function createPhase15Seating(id,{detail='high',family=false}={}){
  const cloth=c=>new THREE.MeshStandardMaterial({color:c,roughness:.96,bumpMap:high?fabric:null,bumpScale:.0012});
  const ivory=cloth(0xddd1bf),cream=cloth(0xe8dfd0),taupe=cloth(0x8f7b67),olive=cloth(0x62663e),oliveDark=cloth(0x505637),walnut=new THREE.MeshStandardMaterial({color:0x563b2c,roughness:.55}),piping=cloth(0x625449),throwMat=cloth(0x9b8e7d);
  if(family){
-  if(id==='main-sofa')ivory.color.setHex(0x652134);
+  if(id==='main-sofa')ivory.color.setHex(0xe8ddca);
   olive.color.setHex(0xe4d9ca);oliveDark.color.setHex(0x6f2535);
   taupe.color.setHex(0x642133);
  }
@@ -71,7 +71,7 @@ export function createPhase15Seating(id,{detail='high',family=false}={}){
   }
   cushion('backrest-landmark',1.99,.46,.20,ivory,0,.65,.26,.38,.67);
   for(const side of [-1,1]){
-   const p=cushion('loose-pillow-'+side,.36,.39,.16,side<0?(family?cream:olive):taupe,side*.81,.65,.15,.65,.75);p.rotation.z=side*.19;p.rotation.x=-.13;
+   const p=cushion('loose-pillow-'+side,.36,.39,.16,side<0?(family?oliveDark:olive):taupe,side*.81,.65,.15,.65,.75);p.rotation.z=side*.19;p.rotation.x=-.13;
   }
  }
  if(id==='rest-sofa'){

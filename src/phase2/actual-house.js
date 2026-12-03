@@ -165,12 +165,15 @@ let phase13Textures={available:false,decoded:0,applied:0,fallbacks:0,textures:[]
 function material(color,roughness=.7,metalness=0,map=null,extra={}){
  return new THREE.MeshStandardMaterial({color,roughness,metalness,map,side:THREE.DoubleSide,...extra});
 }
+// Repeating terracotta roof courses, applied without changing IFC geometry.
+function roofTileTexture(){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');ctx.fillStyle='#68342b';ctx.fillRect(0,0,128,128);for(let row=0;row<4;row++)for(let col=-1;col<4;col++){const x=col*43+(row%2)*21.5,y=row*32;const g=ctx.createLinearGradient(x,y,x+43,y);g.addColorStop(0,'#693029');g.addColorStop(.25,'#a95e4b');g.addColorStop(.63,'#954938');g.addColorStop(1,'#663029');ctx.fillStyle=g;ctx.fillRect(x+1,y+1,41,29);ctx.fillStyle='#542a25';ctx.fillRect(x,y+29,43,3);ctx.fillStyle='#bb7860';ctx.fillRect(x+2,y+2,39,1);}const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(2,1.8);map.anisotropy=4;return map;}
+const roofTiles=roofTileTexture();
 const mat={
- wall:material('#f4e8da',.94,0),
+ wall:material('#f5f3ee',.94,0),
  feature:material('#e8dcc9',.94,0),
  floor:material('#f4ede2',.29,0,maps.marble),
- roof:material('#737c63',.88,0),
- structure:material('#ded7cd',.91,0),
+ roof:material('#ffffff',.88,0,roofTiles,{bumpMap:roofTiles,bumpScale:.025}),
+ structure:material('#eeece6',.91,0),
  oak:material('#d5b392',.75,0,maps.wood),
  walnut:material('#7f5036',.58,0,maps.wood),
  taupe:material('#ac9381',.88),
