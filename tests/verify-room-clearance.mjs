@@ -21,7 +21,7 @@ const sofaBefore=sofa.box.getCenter(new THREE.Vector3());
 const moved=organizeSourceSittingFurniture(records,scene,new THREE.Vector3(),()=>true);
 assert.equal(moved.summary.sourceMatched,true);
 assert.equal(moved.sourceSet.has(sofa),true);
-assert(moved.summary.offsetMetres.every((v,i)=>Math.abs(v-[-.30,0,-.175][i])<.0001));
+assert(moved.summary.offsetMetres.every((v,i)=>Math.abs(v-[-.30,0,-.355][i])<.0001));
 assert.equal(moved.summary.roomArrangementValid,true);
 assert(moved.summary.coffeeTableGapMetres>=.30);
 assert(moved.sourceSet.has(coffee));
@@ -33,11 +33,18 @@ assert(moved.sourceSet.has(groundSofa));
 assert(groundBefore.equals(groundSofa.box),'original sitting-room sofa unchanged');
 const groundPreview=moved.colliders.find(r=>r.layer.level==='ground');
 assert(groundPreview.box.min.x-groundSofa.box.min.x>.8-.001,'sitting entry unblocked');
-assert(moved.colliders[0].box.min.z<sofa.box.min.z-.15);
+assert(moved.colliders[0].box.min.z<sofa.box.min.z-.35);
 const sofaAfter=moved.colliders[0].box.getCenter(new THREE.Vector3());
 assert(Math.abs(sofaAfter.x-sofaBefore.x+.30)<.001);
-assert(Math.abs(sofaAfter.z-sofaBefore.z+.175)<.001);
+assert(Math.abs(sofaAfter.z-sofaBefore.z+.355)<.001);
 assert.equal(moved.root.children.length,3);
+// Real browser door 12 (GUID 1ZqzB3BYH1x9jnknSU6NYw) finishes its
+// interior crossing at source z≈-0.607. Preserve at least a visitor radius
+// of clearance from the physical source collision envelope, not just its visual.
+const balconyLandingZ=-.607;
+assert(balconyLandingZ-moved.colliders[0].box.max.z>=.32,'door 12 interior landing must clear the retained sofa collider');
+assert.equal(moved.summary.sofaReplacements.find(p=>p.id==='first-floor')?.asset,'burgundy-family-sofa');
+assert(moved.summary.sofaReplacements.find(p=>p.id==='first-floor')?.facingDot>.99,'sofa must face solid TV partition');
 
 const room=new THREE.Scene(),home=[];
 const bedGeometry=new THREE.BoxGeometry(1.45,.9,2.18);
