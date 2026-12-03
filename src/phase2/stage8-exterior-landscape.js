@@ -159,7 +159,7 @@ export function createStage8ExteriorLandscape({
  for(let i=0;i<21;i++){
   const x=site.house.minX+.65+i*.75,z=site.house.minZ-1.77;
   if(!certifiedClearLawn(x,z,.49))continue;
-  make(grounds,'LIMESTONE_STEPPER',new THREE.BoxGeometry(.66,.027,.92),materials.edging,x,base+.012,z);
+  make(grounds,'LIMESTONE_STEPPER',new THREE.BoxGeometry(.66,.027,1.14),materials.edging,x,base+.012,z);
  }
  // Narrow permeable-LOOK perimeter grit, outside the original vehicle
  // slab/kerbs. It is decorative, not a tested soakaway or drain.
@@ -187,7 +187,9 @@ export function createStage8ExteriorLandscape({
   [125.6,zTop+1.30],[132.6,zTop+1.30],
   [108.5,zFront-1.55],[119.5,zFront-1.55],
   ...Array.from({length:12},(_,i)=>[site.house.minX+1.35*i,site.house.maxZ+1.84]),
-  ...Array.from({length:9},(_,i)=>[site.house.minX-1.86,site.house.minZ+i*1.43])
+  ...Array.from({length:9},(_,i)=>[site.house.minX-1.86,site.house.minZ+i*1.43]),
+  ...Array.from({length:25},(_,i)=>[parking.x0-.72,parking.z0+.85+i*1.05]),
+  ...Array.from({length:22},(_,i)=>[parking.x1+.95,parking.z0+.85+i*1.05]).filter(([,z])=>z<parking.z1-.7)
  ];
  for(const [x,z] of shrubPositions){
   if(!certifiedClearLawn(x,z,.47))continue;
@@ -206,7 +208,7 @@ export function createStage8ExteriorLandscape({
   }
   // Upright tropical leaves and burgundy borders within the approved planting beds.
   const tropical=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,6),materials.leaves,7),accent=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,5),materials.flowers,8),pose=new THREE.Object3D();
-  for(let k=0;k<7;k++){const a=k*2*Math.PI/7;pose.position.set(.14*Math.cos(a),.46,.14*Math.sin(a));pose.scale.set(.10,.38,.027);pose.rotation.set(.34*Math.sin(a),a,.34*Math.cos(a));pose.updateMatrix();tropical.setMatrixAt(k,pose.matrix);}
+  for(let k=0;k<7;k++){const a=k*2*Math.PI/7;pose.position.set(.14*Math.cos(a),.54,.14*Math.sin(a));pose.scale.set(.12,.47,.034);pose.rotation.set(.34*Math.sin(a),a,.34*Math.cos(a));pose.updateMatrix();tropical.setMatrixAt(k,pose.matrix);}
   for(let k=0;k<8;k++){const a=k*Math.PI/4;pose.position.set(.23*Math.cos(a),.15,.23*Math.sin(a));pose.scale.set(.065,.16,.022);pose.rotation.set(.30*Math.sin(a),a,.30*Math.cos(a));pose.updateMatrix();accent.setMatrixAt(k,pose.matrix);}
   for(const [mesh,name] of [[tropical,'BROAD_TROPICAL_LEAVES'],[accent,'BURGUNDY_BORDER']]){
    mesh.name='STAGE8_'+name;
