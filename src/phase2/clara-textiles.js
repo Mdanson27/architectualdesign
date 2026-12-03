@@ -8,7 +8,7 @@ export function printedFinish(name,color,url,repeatX=1,repeatY=1){
  }
  return material;
 }
-export const houndstooth=printedFinish('woven houndstooth',0xffffff,new URL('./finishes/houndstooth.jpg',import.meta.url).href,8,3);
+export const houndstooth=printedFinish('woven houndstooth',0xffffff,new URL('./finishes/houndstooth.jpg',import.meta.url).href,18,6);
 export const mural=printedFinish('taupe botanical mural',0xffffff,new URL('./finishes/master-tree-mural.jpg',import.meta.url).href);
 export const claretTile=printedFinish('glazed claret finger tile',0xffffff,new URL('./finishes/claret-tile.jpg',import.meta.url).href);
 claretTile.roughness=.28;

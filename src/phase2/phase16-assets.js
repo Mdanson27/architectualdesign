@@ -99,7 +99,7 @@ export function makeBed(room,{high=true}={}){
       const curved=new T.Shape();const q=w*.52;
       curved.moveTo(-q,.35);curved.lineTo(q,.35);curved.lineTo(q,1.17);
       curved.bezierCurveTo(q,1.56,q*.68,1.53,q*.32,1.36);curved.bezierCurveTo(-q*.21,1.10,-q*.64,1.32,-q,1.05);curved.closePath();
-      const panel=mesh(g,'split padded headboard',new T.ExtrudeGeometry(curved,{depth:.055,bevelEnabled:true,bevelThickness:.015,bevelSize:.014,bevelSegments:3}),i?finish.throw:finish.linen,0,0,back+(i?.003:-.07));panel.scale.x=i?1:-1;
+      const panel=mesh(g,'split padded headboard',new T.ExtrudeGeometry(curved,{depth:.055,bevelEnabled:true,bevelThickness:.015,bevelSize:.014,bevelSegments:3}),i?finish.throw:finish.linen,0,0,back+(i?.112:.060));panel.scale.x=i?1:-1;
     }else block(g,maid?'walnut headboard':'split padded headboard',maid?finish.wood:guest?finish.linen:finish.taupe,x,.83,back-.02,span/count-.016,.78,.14,maid?.016:.063);
     const pillow=cushion(g,'plump cotton pillow',finish.white,x,.675,back+.35,span/count*.92,.245,.45,high);
     pillow.rotation.x=-.14;pillow.rotation.y=i?.027:-.036;
@@ -121,7 +121,7 @@ export function makeBed(room,{high=true}={}){
     surface(g,'houndstooth coverlet',houndstooth,high?48:30,18,(u,v)=>cloth(u,l*(.03+v*.37),.012));
     surface(g,'burgundy bed throw',claret,high?48:30,12,(u,v)=>cloth(u,l*(.15+v*.16),.026));
     const accent=cushion(g,'checked pillow',houndstooth,0,.756,back+.47,.37,.31,.143,high);accent.rotation.x=-.16;
-    block(g,'tree mural',mural,0,1.46,back-.116,2.08,2.68,.024,.011);
+    block(g,'tree mural',mural,0,1.46,back+.032,2.08,2.68,.012);
     return g;
   }
   surface(g,guest||maid?'olive bed runner':'folded cocoa runner',guest||maid?olive:finish.throw,high?48:30,12,

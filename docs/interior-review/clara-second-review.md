@@ -1,6 +1,6 @@
 # Clara’s second interior and landscape review
 
-[Open the public walkthrough](https://mdanson27.github.io/architectualdesign/actual-house.html)
+[Existing public walkthrough](https://mdanson27.github.io/architectualdesign/actual-house.html) · [Room and compound renders](clara-second-review.jpg) · [Master suite renders](clara-master-suite.jpg)
 
 ## Source and decisions
 
@@ -21,6 +21,27 @@ The baseline is PR #36 at `ccb6b6a`. Sheet S1 identifies the ground-floor powder
 
 The private client images and architectural sheets are excluded from the public repository. Furniture, surface textures and cars are original model approximations. The architectural partition change is the client-requested visual revision. Final construction and services remain subject to the architect’s review.
 
+## Browser views
+
+![Twelve walkthrough views covering the family room, sitting room, master suite, service rooms, office and compound](clara-second-review.jpg)
+
+![Twelve master suite views including daytime, night, overhead, fittings and walk-in closet](clara-master-suite.jpg)
+
+## Engineering checks
+
+| Check | Result |
+| --- | --- |
+| Production build and repository verification scripts | Build succeeded. All 47 scripts passed. |
+| Architectural model | The browser loaded all 76 layers and registered 26 active doors. |
+| Walkthrough circulation | All five principal routes passed. All five bedrooms passed the entrance, wardrobe and bathroom access checks, giving 15 of 15. |
+| Bathroom fixtures | Six wet rooms have six plan-located toilets. Both superseded master-ensuite objects were hidden in the rendered scene. |
+| Family room and laundry | The runtime found the solid partition, TV, two armchairs, chandelier and both front-loaders. |
+| Compound | Three marked parking bays, two display SUVs, 19 shrubs and five bollards. The route from the sliding gate passed the circulation check. |
+
+The browser images show the default furnishings in the built walkthrough. The two client photographs for the upstairs sofa differ. The selected burgundy upholstery is visible in the reverse view. The building’s daytime and nighttime lighting changes how the reference colours read on screen.
+
 ## Release checkpoint
+
+Implementation commit [ec7fe3f](https://github.com/Mdanson27/architectualdesign/commit/ec7fe3fb78fca4324d40f34657d1683acea6bedb) contains the model, material and regression changes. The following review commit brings the tree mural forward of the existing bedroom lining, refines the woven check scale and adds the walkthrough evidence. For the source-object checks, see `claraRevision()` in the viewer QA interface and `tests/qa-production-browser.mjs`.
 
 Hold on the branch `interiors/clara-second-review` with an open pull request. Danson requested a stop before merging or publishing to GitHub Pages.

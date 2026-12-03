@@ -22,7 +22,12 @@ for(const r of BEDROOMS){
       assert(bed.getObjectByName('painted headboard wall panel'));
       assert(bed.getObjectByName('landscape brass frame'));
       assert.equal(!!bed.getObjectByName('burgundy folded runner'),r.id==='G-BEDROOM');
-    }else if(r.id==='F-MASTER')assert(bed.getObjectByName('tree mural'));
+    }else if(r.id==='F-MASTER'){
+      const mural=bed.getObjectByName('tree mural');
+      // The room-facing edge of the IFC columns in front of SW-023 is at z=-4.57.
+      const bounds=new Box3().setFromObject(mural);
+      assert(r.center[1]-bounds.min.z < -4.57,'The master mural must clear the wall lining');
+    }
     else assert(bed.getObjectByName('oak reeding')?.isInstancedMesh);
     const count=o=>o.geometry.getAttribute('position').count;
     geometry.push(count(duvet));
