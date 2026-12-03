@@ -182,6 +182,14 @@ export function createStage8ExteriorLandscape({
  }
  // Tropical low-maintenance landscaping concept, proposed on open
  // periphery lawn rather than within the vehicle route or house doors.
+ const bollardCandidates=[
+  [parking.x1+1.23,parking.z0+1.4],
+  [parking.x1+1.23,parking.z0+6.7],
+  [parking.x1+1.23,parking.z1-1.25],
+  [site.house.minX+.72,zFront-.75],
+  [site.house.maxX-1.12,zFront-.75]
+ ];
+ // Reserve lighting clearances before filling garden borders.
  const shrubPositions=[
   [108.6,zTop+1.30],[114.1,zTop+1.30],[119.6,zTop+1.30],
   [125.6,zTop+1.30],[132.6,zTop+1.30],
@@ -192,7 +200,7 @@ export function createStage8ExteriorLandscape({
   ...Array.from({length:22},(_,i)=>[parking.x1+.95,parking.z0+.85+i*1.05]).filter(([,z])=>z<parking.z1-.7)
  ];
  for(const [x,z] of shrubPositions){
-  if(!certifiedClearLawn(x,z,.47))continue;
+  if(!certifiedClearLawn(x,z,.47)||bollardCandidates.some(([bx,bz])=>near(x,z,bx,bz,.85)))continue;
   const g=new THREE.Group();g.position.set(x,base,z);
   g.name='STAGE8_LOW_ROOT_GARDEN_CLUSTER';
   gardens.add(g);register(g,x,z,.25);stats.shrubClusters++;
@@ -249,13 +257,6 @@ export function createStage8ExteriorLandscape({
  }
  // Warm 2900K bollards on lawn SIDE of paving, with no lighting fixtures
  // on the road, across the sliding gate opening or on parking bay lines.
- const bollardCandidates=[
-  [parking.x1+1.23,parking.z0+1.4],
-  [parking.x1+1.23,parking.z0+6.7],
-  [parking.x1+1.23,parking.z1-1.25],
-  [site.house.minX+.72,zFront-.75],
-  [site.house.maxX-1.12,zFront-.75]
- ];
  for(const [x,z] of bollardCandidates){
   if(!certifiedClearLawn(x,z,.18))continue;
   const g=new THREE.Group();g.position.set(x,base,z);
