@@ -204,11 +204,12 @@ export function lounge(g,high){
   cushion(chair,'ivory toss pillow',finish.white,.16,.59,-.12,.38,.33,.14,high).rotation.z=-.17;
   return chair;
 }
-export function curtain(g,w,h,high,blueDrape=false){
+export function curtain(g,w,h,high,blueDrape=false,taupeDrape=false){
   const material=finish.linen;
   const o=surface(g,'gathered linen drape',material,high?42:24,6,(u,v)=>[
     (u-.5)*w*(1-.16*v),.04+v*h,.058*Math.cos(u*10*Math.PI)+.008*Math.sin(v*4+u*9)]);
   // Vertical surface winds toward -Z. Both sides of drapery are visible.
   if(!curtain.material){curtain.material=material.clone();curtain.material.side=T.DoubleSide;}
-  if(blueDrape){teal.side=T.DoubleSide;o.material=teal;}else o.material=curtain.material;return o;
+  if(!curtain.taupeMaterial){curtain.taupeMaterial=finish.taupe.clone();curtain.taupeMaterial.side=T.DoubleSide;}
+  if(blueDrape){teal.side=T.DoubleSide;o.material=teal;}else o.material=taupeDrape?curtain.taupeMaterial:curtain.material;return o;
 }

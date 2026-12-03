@@ -351,7 +351,7 @@ export function createStage4LivingDining({
     for(const [sx,sz] of positions){
      const fy=getFloor('F-FAMILY',sx,sz);
      if(fy===null||!allowPlacement('F-FAMILY',sx,sz,.79,.79,fy,{checkFurniture:false}))continue;
-     chair.position.set(...local(sx,fy+.014,sz));chair.rotation.y=faceTarget(sx,sz,114.66,-4.26);
+     chair.position.set(...local(sx,fy+.014,sz));chair.rotation.y=faceTarget(sx,sz,sx<114.66?116.14:113.22,sz);
      const b=new THREE.Box3().setFromObject(chair,true);
      const corners=[b.min.x,b.max.x].flatMap(cx=>[b.min.z,b.max.z].map(cz=>floorSampler(cx,cz,3.3)?.y));
      const blocked=records.some(r=>r.box&&r.layer?.level==='first'&&['walls','doors','windows','columns','furniture'].includes(r.category)&&!sofaSystem.sourceSet?.has(r)&&r.mesh.visible&&b.intersectsBox(r.box));
@@ -360,6 +360,19 @@ export function createStage4LivingDining({
     }
     if(!chair.parent)chair.userData.dispose();
    }
+   pieces.familyFourthSeat=0;
+   const extra=createPhase15Seating('rest-sofa',{detail:'low',family:true});extra.scale.set(.66,.94,.72);
+   for(const [sx,sz,yaw] of [[113.02,-2.15,-Math.PI/2],[116.30,-2.15,Math.PI/2],[113.08,-3.48,-Math.PI/2],[116.27,-3.48,Math.PI/2]]){
+    const fy=getFloor('F-FAMILY',sx,sz);if(fy===null)continue;
+    extra.position.set(...local(sx,fy+.014,sz));extra.rotation.y=yaw;extra.updateMatrixWorld(true);
+    const b=new THREE.Box3().setFromObject(extra,true),corners=[b.min.x,b.max.x].flatMap(cx=>[b.min.z,b.max.z].map(cz=>[cx,cz]));
+    if(!corners.every(([cx,cz])=>inside('F-FAMILY',cx+origin.x,cz+origin.z,.09)&&Math.abs((floorSampler(cx,cz,3.3)?.y??Infinity)-fy)<.045))continue;
+    if(records.some(r=>r.box&&r.layer?.level==='first'&&['walls','doors','windows','columns','furniture'].includes(r.category)&&!sofaSystem.sourceSet?.has(r)&&r.mesh.visible&&b.clone().expandByScalar(.06).intersectsBox(r.box)))continue;
+    if([...sofaSystem.colliders,...colliders].some(r=>r.layer?.level==='first'&&b.clone().expandByScalar(.10).intersectsBox(r.box)))continue;
+    if(b.max.z+origin.z>-.82||b.min.z+origin.z< -3.82)continue;
+    addFamilyAsset(extra);recordCollider(extra,'F-FAMILY','compact-fourth-seat',b);pieces.familyFourthSeat=1;break;
+   }
+   if(!extra.parent)extra.userData.dispose();
    const top=ceilingSampler(c.x,c.z,3.3)?.y;
    if(Number.isFinite(top)&&top-y>2.66){
     familyChandelier=createPhase15Light('folded-glass-chandelier',{detail:'low',rings:true});

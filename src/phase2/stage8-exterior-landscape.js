@@ -75,10 +75,10 @@ export function createStage8ExteriorLandscape({
  const lighting=new THREE.Group();lighting.name='STAGE8_EXTERIOR_LIGHTS';root.add(lighting);
  const materials={
   canopySteel:C(0xc4bba9,.43,.48),canopyFabric:C(0xd4b98b,.9),
-  grate:C(0x66706d,.38,.64),drainBed:C(0x303532,.95),grassA:C(0x6d9364,.98),grassB:C(0x7b9d6e,.98),
+  grate:C(0x66706d,.38,.64),drainBed:C(0x303532,.95),grassA:C(0x4f7d39,.98),grassB:C(0x638e42,.98),
   mulch:C(0x685b4d,.96),pebbles:C(0xb6a99a,.95),
   edging:C(0xc1b7a4,.79),leaves:C(0x54785b,.93),
-  brightLeaves:C(0x70956c,.93),flowers:C(0xb94369,.91),blossom:C(0xe8d2ad,.91),
+  brightLeaves:C(0x6e9b36,.93),flowers:C(0x8a3238,.91),blossom:C(0xe8d2ad,.91),
   bollard:C(0x4b5551,.45,.33),brass:C(0xbba57e,.36,.62),
   lens:C(0xf6ebd7,.52,0,0xffd5a1),
   marker:C(0xf4efdf,.66)
@@ -204,6 +204,11 @@ export function createStage8ExteriorLandscape({
     .scale.set(.57,1.45,.40);
    stats.shrubStems++;
   }
+  // Upright tropical leaves and burgundy borders within the approved planting beds.
+  const tropical=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,6),materials.leaves,7),accent=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,5),materials.flowers,8),pose=new THREE.Object3D();
+  for(let k=0;k<7;k++){const a=k*2*Math.PI/7;pose.position.set(.14*Math.cos(a),.46,.14*Math.sin(a));pose.scale.set(.10,.38,.027);pose.rotation.set(.34*Math.sin(a),a,.34*Math.cos(a));pose.updateMatrix();tropical.setMatrixAt(k,pose.matrix);}
+  for(let k=0;k<8;k++){const a=k*Math.PI/4;pose.position.set(.23*Math.cos(a),.15,.23*Math.sin(a));pose.scale.set(.065,.16,.022);pose.rotation.set(.30*Math.sin(a),a,.30*Math.cos(a));pose.updateMatrix();accent.setMatrixAt(k,pose.matrix);}
+  tropical.name='STAGE8_BROAD_TROPICAL_LEAVES';accent.name='STAGE8_BURGUNDY_BORDER';g.add(tropical,accent);
   // Flowering clusters and individual leaves share two instanced draws per bed.
   const leaves=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,4),materials.brightLeaves,36);
   const flowers=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.038,0),stats.shrubClusters%2?materials.flowers:materials.blossom,18);

@@ -60,7 +60,7 @@ export function installWetFittings({zone,group,origin,records,actualFloor,materi
  for(const station of stations){
  const width=master?.827:w;
  const cabinet=asset('floating-vanity',[station-width/2,.37,-.405],[station+width/2,.845,-.01]);
- for(const child of cabinet.children)if(child.userData.part==='drawer-front')child.material=powderGreen??materials.walnut;
+ for(const child of cabinet.children)if(child.userData.part==='drawer-front'||(powder&&['concealed-vanity-storage','vanity-side-storage','vanity-rear-service-panel'].includes(child.userData.part)))child.material=powderGreen??materials.walnut;
  blocker(cabinet,cabinet.children[0]);
  asset('wall-mount-faucet',[station-.134,.94,-.232],[station+.134,1.095,-.012]);
  }
