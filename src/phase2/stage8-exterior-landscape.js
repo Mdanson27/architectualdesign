@@ -208,7 +208,12 @@ export function createStage8ExteriorLandscape({
   const tropical=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,6),materials.leaves,7),accent=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,5),materials.flowers,8),pose=new THREE.Object3D();
   for(let k=0;k<7;k++){const a=k*2*Math.PI/7;pose.position.set(.14*Math.cos(a),.46,.14*Math.sin(a));pose.scale.set(.10,.38,.027);pose.rotation.set(.34*Math.sin(a),a,.34*Math.cos(a));pose.updateMatrix();tropical.setMatrixAt(k,pose.matrix);}
   for(let k=0;k<8;k++){const a=k*Math.PI/4;pose.position.set(.23*Math.cos(a),.15,.23*Math.sin(a));pose.scale.set(.065,.16,.022);pose.rotation.set(.30*Math.sin(a),a,.30*Math.cos(a));pose.updateMatrix();accent.setMatrixAt(k,pose.matrix);}
-  tropical.name='STAGE8_BROAD_TROPICAL_LEAVES';accent.name='STAGE8_BURGUNDY_BORDER';g.add(tropical,accent);
+  for(const [mesh,name] of [[tropical,'BROAD_TROPICAL_LEAVES'],[accent,'BURGUNDY_BORDER']]){
+   mesh.name='STAGE8_'+name;
+   mesh.userData={...bed.userData};
+   mesh.instanceMatrix.needsUpdate=true;
+   g.add(mesh);
+  }
   // Flowering clusters and individual leaves share two instanced draws per bed.
   const leaves=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,4),materials.brightLeaves,36);
   const flowers=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.038,0),stats.shrubClusters%2?materials.flowers:materials.blossom,18);
