@@ -322,6 +322,11 @@ export function createStage5BedroomsStudy({
    const vase=fittedAsset('decorative-vase',[-.075,0,-.075],[.075,.24,.075]);
    vase.traverse(m=>{if(m.isMesh)visual(m,m.userData.component)});vase.position.set(x,y,0);shelf.add(vase);
   }
+  round(shelf,'printer body',[.34,.138,.19],.014,material.graphite,-.80,.736,-.04);
+  round(shelf,'printer feed slot',[.24,.012,.016],.002,material.dark,-.80,.723,-.143);
+  piece(shelf,'desk globe',new THREE.SphereGeometry(.104,20,14),material.brass,.73,1.36,-.009);
+  cylinder(shelf,'globe stand',.054,.052,material.espresso,.73,1.209,-.009);
+  for(const bay of [-.86,0,.86])round(shelf,'recessed lower panel',[.40,.37,.009],.003,material.cream,bay,.33,-.179);
   obstacle(shelf);
   const chair=new THREE.Group();chair.name='READING_IVORY_TASK_CHAIR';
   chair.position.set(...loc(x,f,z+.68));g.add(chair);

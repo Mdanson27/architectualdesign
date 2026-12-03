@@ -15,7 +15,7 @@ export const runs=[
 const glass=new T.MeshPhysicalMaterial({color:0xbba990,transparent:true,opacity:.15,depthWrite:false,roughness:.19,side:T.DoubleSide});
 export function wardrobe(parent,width,depth,height,display,strip,id){
   const guest=id==='G-BEDROOM',maid=id==='G-MAID';
-  const face=guest?finish.white:finish.oak;
+  const face=guest?finish.white:display?finish.taupe:finish.oak;
   const bays=Math.max(2,Math.round(width/.63)),w=width/bays,front=depth/2;
   block(parent,'oak cabinet back',finish.wood,0,height/2,-front+.015,width,height,.03);
   for(let i=0;i<=bays;i++)block(parent,'oak cabinet division',face,i*w-width/2,height/2,0,.025,height,depth);

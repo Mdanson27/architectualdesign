@@ -1,3 +1,4 @@
+import {printedFinish} from './clara-textiles.js';
 import * as THREE from 'three';
 import {createPhase15Seating} from './phase15-seating.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -86,7 +87,7 @@ export function replaceSofaVisual(preview,box,target,root){
  const upstairs=preview.userData.sourceRegion==='first-floor';
  let model;
  if(upstairs){
-  model=createPhase15Seating('main-sofa',{detail:'low'});
+  model=createPhase15Seating('main-sofa',{detail:'low',family:true});
   const bounds=new THREE.Box3().setFromObject(model,true);
   const d=bounds.getSize(new THREE.Vector3());
   model.scale.set(Math.min(1,(width-.035)/d.x),Math.min(1,(size.y-.027)/d.y),Math.min(1,(depth-.035)/d.z));
@@ -111,16 +112,22 @@ export function replaceSofaVisual(preview,box,target,root){
  const poseUnchanged=preview.matrixWorld.elements.every((v,i)=>Math.abs(v-world.elements[i])<1e-6);
  const hidden=Array.isArray(preview.material)?preview.material.every(m=>!m.visible):!preview.material.visible;
  const direction=facingDot(yaw,center.x,center.z,target.x,target.z);
- return {id:preview.userData.sourceRegion,guid:preview.userData.originalGUID,asset:upstairs?'ivory-walnut-curved-sofa':'tailored-sectional',chaise:upstairs?'none':chaise,orientationYaw:yaw,facingDot:direction,oldMeshNotRendered:hidden,collisionTransformPreserved:poseUnchanged,visualWithinPriorBounds:true,visualBounds:[visualBox.min.toArray(),visualBox.max.toArray()],retainedBounds:[box.min.toArray(),box.max.toArray()],model};
+ return {id:preview.userData.sourceRegion,guid:preview.userData.originalGUID,asset:upstairs?'burgundy-family-sofa':'tailored-sectional',chaise:upstairs?'none':chaise,orientationYaw:yaw,facingDot:direction,oldMeshNotRendered:hidden,collisionTransformPreserved:poseUnchanged,visualWithinPriorBounds:true,visualBounds:[visualBox.min.toArray(),visualBox.max.toArray()],retainedBounds:[box.min.toArray(),box.max.toArray()],model};
 }
 
 // Replace the moved source coffee-table surface, retaining its exact existing
 // raycast geometry and world transform as a collision-only child.
+const marble=printedFinish('Emperador marble',0xffffff,new URL('./finishes/coffee-marble.jpg',import.meta.url).href);
+marble.roughness=.27;
 export function replaceCoffeeTableVisual(preview,box,root){
  const c=box.getCenter(new THREE.Vector3()),d=box.getSize(new THREE.Vector3());
  if(Math.min(d.x,d.z)<.25||d.y<.22)return null;
  const yaw=d.z>d.x?Math.PI/2:0,w=Math.max(d.x,d.z)-.012,z=Math.min(d.x,d.z)-.012;
- const g=fittedAsset('rounded-coffee-table',[-w/2,0,-z/2],[w/2,Math.min(d.y-.008,.47),z/2]);
+ const g=new THREE.Group(),height=Math.min(d.y-.008,.47);
+ const plinth=new THREE.Mesh(new RoundedBoxGeometry(w*.80,.11,z*.74,2,.02),new THREE.MeshStandardMaterial({color:0x3c302a,roughness:.58}));
+ plinth.position.y=.055;g.add(plinth);
+ const top=new THREE.Mesh(new RoundedBoxGeometry(w,height-.11,z,2,.015),marble);
+ top.name='veined brown marble slab';top.position.y=(height+.11)/2;g.add(top);
  g.name=preview.name;g.userData={phase14Asset:'rounded-coffee-table',briefPages:[15,18],sourceRegion:preview.userData.sourceRegion,originalGUID:preview.userData.originalGUID};
  g.position.set(c.x,box.min.y+.004,c.z);g.rotation.y=yaw;
  const world=preview.matrixWorld.clone();root.add(g);g.updateMatrixWorld(true);

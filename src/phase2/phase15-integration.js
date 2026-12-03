@@ -128,6 +128,16 @@ export function createPhase15Integration({scene,origin,records,solids,sofaSystem
  const layout=oldSofaSources.length===3?solve(0,[]):null;
  if(layout){
   for(const p of layout){pose(p.asset,p.x,p.z,p.yaw,p.p[4]+.016);register(p.id,p.asset,'G-SITTING',true,{sourceSupport:true,yaw:p.yaw,target:p.target});seats.push(p);}
+  const curved=createPhase15Seating('main-sofa',{detail});
+  curved.scale.set(.72,.91,.83);
+  let additional=false;
+  for(const [x,z] of [[113.74,-5.72],[114.17,-5.65],[113.64,-8.58],[115.01,-8.52],[114.45,-8.57],[117.42,-8.52],[118.25,-8.67],[114.15,-6.25]]){
+   const yaw=faceTarget(x,z,...(screenTarget??[116.6,-9.2]));
+   const p=attemptFloor(curved,'G-SITTING',x,z,yaw,excluded,[...layout.map(s=>s.b),mediaFootprint].filter(Boolean));
+   if(!p||arrivalKeepClear(p.b))continue;
+   register('curved-loveseat',curved,'G-SITTING',true,{sourceSupport:true,yaw});additional=true;break;
+  }
+  if(!additional){curved.userData.dispose();blocked.push({id:'curved-loveseat',reason:'No collision-free supported footprint'});}
   rooms['G-SITTING'].installed=true;rooms['G-SITTING'].centre=[layout[2].x,layout[2].z];
   rooms['G-SITTING'].floorY=layout[2].p[4];oldSofaSources.forEach(r=>sourceSet.add(r));
   for(const o of oldGroundModels){sofaSystem.root.remove(o);hiddenLegacy.push(o);}removeSolids(groundOldColliders);suppressStage4('G-SITTING');

@@ -9,7 +9,7 @@ export const SEATING15=Object.freeze({
  'accent-chair':{width:.80,depth:.81,height:.94,reference:14}
 });
 const pow=(v,p)=>Math.sign(v)*Math.pow(Math.abs(v),p);
-export function createPhase15Seating(id,{detail='high'}={}){
+export function createPhase15Seating(id,{detail='high',family=false}={}){
  if(!SEATING15[id]||!['high','low'].includes(detail))throw Error('Unknown Phase 15 seating variant');
  const high=detail==='high',g=new THREE.Group();g.name='PHASE15_'+id;
  g.userData={assetId:id,detail,briefPage:14,forward:[0,0,-1],clientApproved:false};
@@ -23,6 +23,11 @@ export function createPhase15Seating(id,{detail='high'}={}){
  const fabric=new THREE.DataTexture(data,size,size);fabric.wrapS=fabric.wrapT=THREE.RepeatWrapping;fabric.repeat.set(5,5);fabric.magFilter=THREE.LinearFilter;fabric.minFilter=THREE.LinearMipmapLinearFilter;fabric.generateMipmaps=true;fabric.needsUpdate=true;
  const cloth=c=>new THREE.MeshStandardMaterial({color:c,roughness:.96,bumpMap:high?fabric:null,bumpScale:.0012});
  const ivory=cloth(0xddd1bf),cream=cloth(0xe8dfd0),taupe=cloth(0x8f7b67),olive=cloth(0x62663e),oliveDark=cloth(0x505637),walnut=new THREE.MeshStandardMaterial({color:0x563b2c,roughness:.55}),piping=cloth(0x625449),throwMat=cloth(0x9b8e7d);
+ if(family){
+  if(id==='main-sofa')ivory.color.setHex(0x652134);
+  olive.color.setHex(0xe4d9ca);oliveDark.color.setHex(0x6f2535);
+  taupe.color.setHex(0x642133);
+ }
  const materials=[ivory,cream,taupe,olive,oliveDark,walnut,piping,throwMat];
  function add(name,geo,mat,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.name=name;m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;m.userData={phase15Asset:id,component:name};g.add(m);return m;}
  function rounded(name,w,h,d,r,mat,x,y,z){return add(name,new RoundedBoxGeometry(w,h,d,high?5:2,Math.min(r,w/2,h/2,d/2)),mat,x,y,z);}
@@ -66,7 +71,7 @@ export function createPhase15Seating(id,{detail='high'}={}){
   }
   cushion('backrest-landmark',1.99,.46,.20,ivory,0,.65,.26,.38,.67);
   for(const side of [-1,1]){
-   const p=cushion('loose-pillow-'+side,.36,.39,.16,side<0?cream:taupe,side*.81,.65,.15,.65,.75);p.rotation.z=side*.19;p.rotation.x=-.13;
+   const p=cushion('loose-pillow-'+side,.36,.39,.16,side<0?(family?cream:olive):taupe,side*.81,.65,.15,.65,.75);p.rotation.z=side*.19;p.rotation.x=-.13;
   }
  }
  if(id==='rest-sofa'){
@@ -79,7 +84,7 @@ export function createPhase15Seating(id,{detail='high'}={}){
   // Dark contour piping follows the upholstered base perimeter.
   const pts=[];for(let i=0;i<32;i++){const a=2*Math.PI*i/32;pts.push([(.89*Math.pow(Math.max(0,1-Math.pow((.295-.18)/.155,2/.47)),.47/2)+.003)*pow(Math.cos(a),.56),.295,(.49*Math.pow(Math.max(0,1-Math.pow((.295-.18)/.155,2/.47)),.47/2)+.003)*pow(Math.sin(a),.56)]);}tube('dark-contour-piping',pts,.005,piping,true);
   const p=cushion('backrest-landmark',.33,.35,.14,taupe,-.34,.65,.25,.6,.7);p.rotation.z=-.11;
-  cushion('second-loose-pillow',.31,.33,.13,throwMat,-.09,.63,.30,.56,.7);
+  cushion('second-loose-pillow',.31,.33,.13,olive,-.09,.63,.30,.56,.7);
   // One continuous folded textile surface following the open end and front.
   const nu=high?20:10,nv=high?28:14,verts=[],uv=[],ix=[];
   for(let j=0;j<=nv;j++){const t=j/nv;for(let i=0;i<=nu;i++){const u=i/nu,x=.55+(u-.5)*.34,theta=t*Math.PI*.50,z=.18-.65*Math.sin(theta),y=.548-Math.max(0,t-.52)*.96+.006*Math.sin(u*Math.PI*9);verts.push(x,y,z);uv.push(u,t);}}
@@ -90,7 +95,7 @@ export function createPhase15Seating(id,{detail='high'}={}){
   rounded('hidden-floor-plinth',.63,.045,.61,.022,oliveDark,0,.023,.025);
   cushion('floor-hugging-upholstered-base',.70,.43,.70,olive,0,.242,-.014,.44,.47);
   const path=[[-.34,-.28],[-.345,-.06],[-.29,.23],[-.16,.32],[0,.35],[.16,.32],[.29,.23],[.345,-.06],[.34,-.28]];
-  shell('vertically-ribbed-wraparound-shell',path,t=>.55+.36*Math.sin(Math.PI*t),.025,.125,olive,{ribs:60,segments:360});
+  shell('vertically-ribbed-wraparound-shell',path,t=>.55+.36*Math.sin(Math.PI*t),.025,.125,olive,{ribs:family?0:60,segments:360});
   cushion('deep-seat-cushion',.65,.14,.65,olive,0,.435,-.045,.40,.55);
   const p=cushion('backrest-landmark',.47,.37,.15,oliveDark,0,.66,.205,.55,.65);p.rotation.x=-.15;
  }

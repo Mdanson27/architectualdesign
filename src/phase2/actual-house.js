@@ -1,3 +1,4 @@
+import {installClaraRooms} from "./clara-room-fittings.js";
 import {WET_ROOM_DISPLAY_SHEETS} from './phase17-wet-fittings.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -260,6 +261,7 @@ function layerIsVisible(layer){
  return true;
 }
 function refreshVisibility(){
+ state.claraRooms?.update(state.floor,state.mode==='walk',state.showFurniture);
  let count=0;
  for(const {group,meta} of state.layers.values()){
   group.visible=layerIsVisible(meta);
@@ -622,6 +624,7 @@ function setupEnhancements(){
   floorSampler:(x,z,datum)=>sampleGround(x,z,datum,.30,.48)
  });
  state.solids.push(...state.stage6WetAreas.colliders);
+ state.claraRooms=installClaraRooms({scene,origin:state.origin,records:state.meshes,solids:state.solids,floorSampler:(x,z,d)=>sampleGround(x,z,d,.30,.48)});
  state.stage7StairsBalconiesLighting=createStage7StairsBalconiesLighting({
   scene,origin:state.origin,records:state.meshes,
   stairSystem:state.stairSafety,balconySystem:state.balconies
@@ -2211,6 +2214,7 @@ if(isLocalQA){
    lamps:lamps.map(l=>l.key),controls:{...state.decor.rooms.get(r.id).controls},suppressed:[...state.decor.sourceSet].every(rec=>!rec.mesh.visible)
   })),
   bedroomRoutes:targets=>checkPlanCirculation(targets),
+  claraRevision:()=>state.claraRooms?.status(),
   bedroomFrame:()=>{
    syncViewport();phase10Renderer.render(renderer,camera,{allowLod:false});
    return {jpeg:renderer.domElement.toDataURL('image/jpeg',.91),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};

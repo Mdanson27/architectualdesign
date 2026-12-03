@@ -48,6 +48,14 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
         spindle(fixture,'brass drum mount',finish.brass,0,-drop/2,0,.025,.025,drop);
         spindle(fixture,'brass shade rim',finish.brass,0,-drop,0,radius,radius,.024);
         spindle(fixture,'opal drum shade',channels.ambient,0,-drop-.054,0,radius-.006,radius-.006,.092);
+      }else if(r.id==='F-MASTER'){
+        spindle(fixture,'brass pendant stem',finish.brass,0,-.10,0,.009,.009,.2);
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6;
+          const shade=block(fixture,'folded alabaster petal',channels.ambient,.26*Math.sin(a),-.33,.26*Math.cos(a),.139,.234,.066,.03);
+          shade.rotation.y=a;shade.rotation.z=.07*Math.sin(a);
+        }
+        spindle(fixture,'opal heart',channels.ambient,0,-.30,0,.19,.16,.17);
       }else{
         spindle(fixture,'recessed brass bezel',finish.brass,0,0,0,.075,.075,.018);
         spindle(fixture,'warm ambient diffuser',channels.ambient,0,-.012,0,.061,.061,.009);
@@ -128,9 +136,25 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
     if(Number.isFinite(h)){
       const mount=world(suite.zone,'walk-in ring pendant',x,h,z);
       spindle(mount,'ceiling canopy',finish.bronze,0,-.014,0,.075,.075,.028);
-      for(const dx of [-.25,.25])spindle(mount,'ring suspension',finish.bronze,dx,-.18,0,.003,.003,.36);
-      const ring=new T.Mesh(new T.TorusGeometry(.29,.012,7,high?48:28),suite.channels.ambient);
-      ring.name='warm suspended ring';ring.rotation.x=Math.PI/2;ring.position.y=-.36;mount.add(ring);
+      for(const dz of [-.61,.61]){
+        spindle(mount,'bronze pendant stem',finish.bronze,0,-.18,dz,.009,.009,.36);
+        spindle(mount,'ivory drum pendant',suite.channels.ambient,0,-.44,dz,.24,.24,.18,36);
+        for(const sy of [-.53,-.35]){
+          const rim=new T.Mesh(new T.CylinderGeometry(.244,.244,.012,36,1,true),finish.bronze);
+          rim.name='bronze drum rim';rim.position.set(0,sy,dz);mount.add(rim);
+        }
+      }
+      const iy=support(117.64,-11.55,3.3);
+      if(Number.isFinite(iy)){
+        const island=world(suite.zone,'glass display island',117.64,iy,-11.55);
+        collider(block(island,'fluted walnut island',finish.wood,0,.405,0,.62,.78,1.03,.045));
+        for(const dz of [-.524,.524])for(const sy of [.24,.48,.70])block(island,'island drawer pull',finish.brass,0,sy,dz,.32,.014,.023);
+        block(island,'display tray',finish.taupe,0,.81,0,.56,.042,.97);
+        for(let i=1;i<5;i++)block(island,'tray partition',finish.wood,0,.844,-.49+i*.196,.55,.046,.01);
+        block(island,'central tray divider',finish.wood,0,.844,0,.012,.046,.97);
+        const topMaterial=new T.MeshPhysicalMaterial({color:0xcad4d0,transparent:true,opacity:.23,roughness:.12,depthWrite:false});
+        block(island,'glazed island top',topMaterial,0,.88,0,.62,.015,1.03,.006);
+      }
     }
   }
   // Three non-shadow-casting lights are shared across rooms. Distant rooms
