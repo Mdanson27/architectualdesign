@@ -55,7 +55,7 @@ export function buildSourceApertures(doorSystem,records,inside=()=>true,windowSy
     sourceIds,alongX,width,wallCount:wallMeshes.size});
  }
  for(const d of doorSystem?.doors??[]){
-  if(d.removedFromPlan)continue;
+  if(d.removedFromPlan&&!d.permanentOpening)continue;
   if(cuts.length>=MAX_OPENINGS)break;
   append('door',d.id,d.position.x,d.position.z,d.groundY,d.groundY+d.height,
     d.width,d.alongX,d.source.map(s=>s.mesh.userData.ifc?.guid),d);
@@ -89,8 +89,8 @@ export function buildSourceApertures(doorSystem,records,inside=()=>true,windowSy
   if(!sourceWallSet.has(hit?.object))return false;
   for(const cut of cuts){
    if(cut.kind==='window')continue;
-   if(cut.kind==='door'&&(!cut.door||cut.door.current<.85 ||
-     !cut.door.visual.visible||Math.abs(footY-cut.door.groundY)>1.22))continue;
+   if(cut.kind==='door'&&(!cut.door||Math.abs(footY-cut.door.groundY)>1.22||
+     (!cut.door.permanentOpening&&(cut.door.current<.85||!cut.door.visual.visible))))continue;
    if(cut.kind==='plan'&&Math.abs(footY)>1.20)continue;
    if(!cut.sourceWallMeshes.has(hit.object))continue;
    // An IFC wall face can register below the actual first-floor surface.

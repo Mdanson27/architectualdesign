@@ -126,7 +126,7 @@ jobs:
         run: |
           command -v google-chrome
           npm run test:browser
-      - name: Required 26 active doors, 5 open-plan routes and maid access
+      - name: Required 25 active doors, permanent master walk-in, 5 open-plan routes and maid access
         if: success()
         timeout-minutes: 25
         env:

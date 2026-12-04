@@ -31,7 +31,7 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
     const surround=world(zone,'bedroom textiles and lighting',x,y,z,r.angle);
     const channels={left:glow('left reading light'),right:glow('right reading light'),accent:glow('headboard wash'),ambient:glow('ambient diffuser')};
     block(surround,'concealed headboard LED',channels.accent,0,1.216,-r.length/2-.06,r.width*.93,.016,.038);
-    block(surround,'woven bedroom rug',finish.weave,0,.051,.17,r.width+.31,.019,r.length+.25,.009);
+    block(surround,'woven bedroom rug',finish.weave,0,.051,.17,r.width+(r.id==='F-MASTER'?.85:.31),.019,r.length+(r.id==='F-MASTER'?.75:.25),.009);
     const state={r,zone,bed,channels,controls:{left:true,right:true,ambient:.8},lamps:[],wardrobes:0,wardrobeHeights:[],support:y};
     const top=ceiling(x,z,datum(r));
     for(const offset of r.sides){
@@ -100,7 +100,7 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
       const screenMaterial=new T.MeshStandardMaterial({color:0x101114,roughness:.23});
        const openings=records.filter(q=>q.layer?.level==='first'&&q.box&&(['doors','windows'].includes(q.category)||/^(DOO|WD)\s*-/i.test(q.mesh?.userData.ifc?.name??'')));
        const wallRecords=records.filter(q=>q.layer?.level==='first'&&q.category==='walls'&&q.box);
-       for(const tx of [118.47,117.80,116.80,115.68,114.24]){
+       for(const tx of [x]){
         const tz=-9.24,probe=new T.Box3(new T.Vector3(tx-.72-origin.x,y+.70,tz-.09-origin.z),new T.Vector3(tx+.72-origin.x,y+1.80,tz+.14-origin.z));
         if(openings.some(q=>q.box.clone().expandByScalar(.09).intersectsBox(probe)))continue;
         if(![-.63,0,.63].every(dx=>[.82,1.65].every(dy=>wallRecords.some(q=>q.box.distanceToPoint(new T.Vector3(tx+dx-origin.x,y+dy,tz-origin.z))<.14))))continue;
@@ -114,14 +114,15 @@ export function createBedroomInstallation({scene,records,origin,floorSampler,cei
         const panel=world(zone,'master full-height curtain',dx,y,dz,-Math.PI/2);curtain(panel,.56,height,high,false,true);
         block(panel,'curtain track',finish.bronze,0,height+.065,0,.61,.028,.035);
        }
-       const seat=world(zone,'master sitting area',113.64,y,-5.57,.50);
-      const carpet=spindle(seat,'round woven sitting rug',finish.weave,0,.052,0,.90,.90,.014,high?52:28);
+       // Beside the southern jamb of the balcony, not across the slider opening.
+       const seat=world(zone,'master sitting area',118.82,y,-5.23,-Math.PI/2);
+      const carpet=spindle(seat,'round woven sitting rug',finish.weave,0,.052,0,.57,.57,.014,high?52:28);
       carpet.scale.z=1.06;
       const chaise=lounge(seat,high);chaise.scale.setScalar(.78);chaise.name='master compact ivory chair';collider(chaise);
-      const table=group(seat,'pedestal side table',.73,0,.16);
+      const table=group(seat,'pedestal side table',.19,0,.54);
       spindle(table,'tapered oak base',finish.wood,0,.17,0,.07,.15,.32);
       spindle(table,'round wood top',finish.oak,0,.35,0,.22,.22,.035,28);collider(table);
-      const bench=ottoman(world(zone,'master ottoman',117.97,y,-7.13,Math.PI),1.04);collider(bench);
+      const bench=ottoman(world(zone,'master ottoman',x,y,-7.13,Math.PI),1.04);collider(bench);
     }
     sources.push(rec);sourceSet.add(rec);visualBeds.push(bed);rooms.set(r.id,state);
     entries.push({id:r.id,label:r.label,level:r.level,center:bed.position.clone(),area:rec.box.getSize(new T.Vector3()),styledFootprint:bed.userData.footprint_m});

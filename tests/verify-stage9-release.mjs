@@ -46,7 +46,7 @@ assert.equal(productionPixelRatio(1.0,1440),1.0);
 assert.equal(productionPixelRatio(0,1440),1);
 assert.equal(productionPixelRatio(NaN,350),1);
 const sample=summarizeStage9Engineering({
- loadedLayers:76,activeDoors:26,routesPassed:5,balconies:3,
+ loadedLayers:76,activeDoors:25,routesPassed:5,balconies:3,
  sourcePreserved:true,stagesAutoVisible:true,screenshotCount:6,
  mobileCapture:true,browserExceptions:0
 });
@@ -54,7 +54,7 @@ assert.equal(sample.engineeringStatus,'verified');
 assert.equal(sample.readyForClientReview,true);
 assert.equal(sample.finalClientApproved,false);
 const missing=summarizeStage9Engineering({
- loadedLayers:76,activeDoors:25,routesPassed:5,balconies:3,
+ loadedLayers:76,activeDoors:24,routesPassed:5,balconies:3,
  sourcePreserved:true,stagesAutoVisible:true,screenshotCount:6,
  mobileCapture:true,browserExceptions:0
 });

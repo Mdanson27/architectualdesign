@@ -47,17 +47,36 @@ export function installClaraRooms({scene,origin,records,floorSampler,solids}){
     for(const [z,r,mat] of [[.582,.205,steel],[.599,.169,graphite],[.61,.142,glass]])
      spindle(ground,'appliance door',mat,x,.423,z,r,r,.016,36).rotation.x=Math.PI/2;
    }
-   block(ground,'honed work surface',finish.porcelain,0,.898,.30,1.31,.052,.593,.009);
-   block(ground,'walnut backsplash',finish.wood,0,1.195,.016,1.31,.55,.026);
-   for(const x of [-.327,.327]){
+   // 1.32 m store: only the west wall carries full-depth joinery; the
+   // opposite side stays clear for the aisle and the original entrance.
+   obstacle(block(ground,'laundry cream base cabinet',ivory,-.966,.433,.281,.61,.85,.545,.015),'ground');
+   block(ground,'laundry shaker base front',greige,-.966,.48,.559,.55,.66,.024,.008);
+   block(ground,'laundry inset cream panel',ivory,-.966,.48,.575,.46,.55,.014,.005);
+   spindle(ground,'laundry brass pull',finish.brass,-.79,.72,.598,.018,.018,.035).rotation.x=Math.PI/2;
+   block(ground,'honed work surface',finish.porcelain,-.316,.898,.30,1.95,.052,.593,.009);
+   block(ground,'worktop edge highlight',ivory,-.316,.909,.598,1.95,.025,.015);
+   const basket=group(ground,'laundry countertop tray',-.92,.928,.27);
+   block(basket,'woven tray base',wicker,0,.025,0,.29,.045,.20,.012);
+   for(const xx of [-.065,.065]){spindle(basket,'amber laundry bottle',paint(0x78502c,.28),xx,.124,0,.045,.05,.16,16);spindle(basket,'black pump cap',graphite,xx,.222,0,.027,.027,.035,12);}
+   block(ground,'laundry warm woven runner',wicker,-.30,.016,.99,1.35,.012,.42,.008);
+   block(ground,'walnut backsplash',finish.wood,-.316,1.195,.016,1.95,.55,.026);
+   for(const x of [-.966,-.327,.327]){
     block(ground,'overhead shaker cabinet',ivory,x,1.906,.138,.637,.848,.27,.008);
     block(ground,'inset cabinet front',greige,x,1.906,.277,.541,.742,.012);
+    block(ground,'cream shaker raised panel',ivory,x,1.906,.287,.471,.672,.012);
     spindle(ground,'cabinet knob',finish.brass,x-Math.sign(x)*.229,1.58,.304,.019,.019,.037).rotation.x=Math.PI/2;
    }
-   block(ground,'under-cabinet light',glow,0,1.473,.248,1.25,.011,.023);
+   block(ground,'under-cabinet light',glow,-.316,1.473,.248,1.89,.011,.023);
    const shelves=group(ground,'pantry shelving',.78,0,.94,-Math.PI/2);
-   for(const y of [.40,.87,1.34,1.81]){
+   // End-wall storage stays shallow; no full-depth opposing cabinet.
+   block(shelves,'pantry cabinet back',ivory,0,1.26,-.10,.64,2.46,.025);
+   for(const xx of [-.32,.32])block(shelves,'pantry vertical stile',ivory,xx,1.26,0,.027,2.46,.20);
+   obstacle(block(shelves,'pantry lower closed storage',ivory,0,.20,0,.61,.38,.19),'ground');
+   block(shelves,'pantry drawer front',greige,0,.20,.107,.57,.30,.018);
+   block(shelves,'pantry brass drawer pull',finish.brass,0,.24,.128,.16,.018,.025);
+   for(const y of [.40,.87,1.34,1.81,2.28]){
     block(shelves,'ivory pantry shelf',ivory,0,y,0,.64,.029,.194);
+    if(y>.4)block(shelves,'warm pantry shelf strip',glow,0,y-.027,.069,.58,.009,.015);
     for(const x of [-.15,.15]){
      if(y<1){block(shelves,'woven pantry basket',wicker,x,y+.108,0,.254,.174,.166,.014);
       for(let i=0;i<5;i++)block(shelves,'woven rim',finish.wood,x,y+.05+i*.029,.084,.254,.006,.006);}
@@ -71,6 +90,9 @@ export function installClaraRooms({scene,origin,records,floorSampler,solids}){
   privacyWall:!!privacy.getObjectByName('opaque lined partition'),
   television:!!first.getObjectByName('family television'),
   laundryAppliances:ground.children.filter(o=>o.name==='front-loading appliance').length,
+  laundryBaseCabinet:!!ground.getObjectByName('laundry cream base cabinet'),
+  laundryCounterWidth:ground.getObjectByName('honed work surface')?.geometry.parameters.width,
+  pantryShelves:ground.getObjectByName('pantry shelving')?.children.filter(o=>o.name==='ivory pantry shelf').length??0,
   oldVanityAndMirror:records.filter(r=>['2GTplVEPT4lhj30qVaLl23','3Fg7pWXjHCBBO1_vUwuve2'].includes(r.mesh.userData.ifc?.guid)).map(r=>({guid:r.mesh.userData.ifc.guid,visible:r.mesh.visible})),
  };},update(floor,walk,furniture){const upper=walk||floor==='all'||floor==='first';
   privacy.visible=upper;first.visible=upper&&furniture;ground.visible=furniture&&(walk||floor==='all'||floor==='ground');}};
