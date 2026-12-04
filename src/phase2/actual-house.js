@@ -581,6 +581,13 @@ function setupEnhancements(){
   'Stair source incomplete. No unsupported safety geometry fabricated.';
  state.doorSystem=createDoorSystem(state.doors,scene,isResidenceRecord);
  state.maidAccess=implementOpenPlanMaidAccess(state.doorSystem,scene,state.origin);
+ // Client revision: preserve the original bedroom/closet aperture, but remove
+ // the door leaf and frame from the interactive catalogue, not from the IFC.
+ const closet=state.doorSystem.doors.find(d=>d.id===13&&d.level==='first'&&Math.hypot(d.position.x+state.origin.x-115.069,d.position.z+state.origin.z+9.347)<.10);
+ if(!closet)throw Error('Master walk-in entrance source position not verified');
+ closet.removedFromPlan=true;closet.permanentOpening=true;closet.planOverrideReason='Master walk-in closet open passage';
+ closet.current=closet.target=1;closet.visual.visible=false;
+ state.masterClosetOpening=closet;
  state.solids.push(state.maidAccess.collider);
  state.planCirculation=createPlanCirculationCorrections(state.meshes,scene,state.origin,isResidenceRecord);
  state.mainDoorEnclosure=createMainEntranceWallFinish(state.doorSystem,state.meshes,scene,state.origin);
@@ -1511,7 +1518,7 @@ function checkPlanCirculation(targets=PLAN_ROUTE_TARGETS){
   const bedroomProbe=targets!==PLAN_ROUTE_TARGETS;
   const portals=[...(state.planCirculation?.apertures??[])];
   if(bedroomProbe)for(const d of state.doorSystem.doors){
-   if(!d.removedFromPlan)portals.push({id:d.id,cx:d.position.x,cz:d.position.z,alongX:d.alongX,groundY:d.groundY});
+   if(!d.removedFromPlan||d.permanentOpening)portals.push({id:d.id,cx:d.position.x,cz:d.position.z,alongX:d.alongX,groundY:d.groundY});
   }
   const result=targets.map(t=>{
     const xy=a=>[a[0]-state.origin.x,a[1]-state.origin.z];
@@ -2250,6 +2257,15 @@ if(isLocalQA){
   })),
   bedroomRoutes:targets=>checkPlanCirculation(targets),
   claraRevision:()=>state.claraRooms?.status(),
+  masterSuiteRevision:()=>{
+   const room=state.decor.rooms.get('F-MASTER'),d=state.masterClosetOpening;
+   const point=name=>{const o=room?.zone.getObjectByName(name);return o?o.getWorldPosition(new THREE.Vector3()).add(state.origin).toArray():null;};
+   const bed=room?.bed.position.clone().add(state.origin).toArray();
+   return {bed,tv:point('master television'),chair:point('master compact ivory chair'),closetId:d?.id,open:!!d?.permanentOpening&&!d.visual.visible,
+    sourceRetained:!!d?.source.length&&d.source.every(s=>!s.mesh.visible),
+    aperture:state.doorApertureAudit?.visualCuts.some(c=>c.kind==='door'&&c.id===13),
+    front:qaDoorWalk(d,1,false),back:qaDoorWalk(d,-1,false)};
+  },
   bedroomFrame:()=>{
    syncViewport();phase10Renderer.render(renderer,camera,{allowLod:false});
    return {jpeg:renderer.domElement.toDataURL('image/jpeg',.91),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};

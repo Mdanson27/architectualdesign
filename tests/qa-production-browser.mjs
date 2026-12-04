@@ -181,7 +181,7 @@ try{
   report.phase15h=phase15;
  }
  const clara=await evaluate('window.__AutoMindsQA.claraRevision()');
- if(!clara.privacyWall||!clara.television||clara.laundryAppliances!==2||
+ if(!clara.privacyWall||!clara.television||clara.laundryAppliances!==2||!clara.laundryBaseCabinet||clara.pantryShelves!==5||
   clara.oldVanityAndMirror.length!==2||clara.oldVanityAndMirror.some(r=>r.visible))
   throw Error('Interior partition, pantry or source vanity replacement failed: '+JSON.stringify(clara));
  const stage4Initial=JSON.parse(await evaluate(
@@ -696,7 +696,10 @@ try{
   throw Error('Studio Anne flooring comparisons did not reset: '+
    JSON.stringify(floorQA));
  console.log('STUDIO_ANNE_PAGE7_FLOORS_PASSED',JSON.stringify(floorQA));
- const ids=(process.env.QA_ALL_DOORS==='1'?Array.from({length:29},(_,i)=>i+1):[6,12,14,15,19,26,27,28,29]).filter(id=>id!==21&&id!==22&&id!==25);
+ const masterRevision=await evaluate('window.__AutoMindsQA.masterSuiteRevision()');
+ if(!masterRevision.open||!masterRevision.sourceRetained||!masterRevision.aperture||masterRevision.closetId!==13||!masterRevision.front?.ok||!masterRevision.back?.ok||!masterRevision.tv||!masterRevision.chair||Math.abs(masterRevision.bed[0]-masterRevision.tv[0])>.03||masterRevision.chair[0]-masterRevision.bed[0]<1.8)throw Error('Master suite layout or permanently open walk-in passage failed: '+JSON.stringify(masterRevision));
+ console.log('MASTER_SUITE_OPEN_WALK_IN_VERIFIED',JSON.stringify(masterRevision));
+ const ids=(process.env.QA_ALL_DOORS==='1'?Array.from({length:29},(_,i)=>i+1):[6,12,14,15,19,26,27,28,29]).filter(id=>id!==13&&id!==21&&id!==22&&id!==25);
  const crossings=JSON.parse(await evaluate("JSON.stringify(window.__AutoMindsQA.doorCrossings("+JSON.stringify(ids)+",true))"));
  const obstructed=crossings.filter(x=>!x.openFront?.ok||!x.openBack?.ok).map(x=>({
   id:x.id,level:x.level,sourceGuids:x.sourceGuids,front:x.openFront,back:x.openBack
@@ -735,7 +738,7 @@ try{
   outsideRawVisible:scene.outsideRawMeshesVisible,rawWindowProxiesVisible:scene.originalWindowProxiesStillVisible,
   testedDoorIds:ids,obstructed,closedDoorUnexpectedPass:blockedWhenClosed,
   browserExceptions:exceptions}));
- if(summary.doorCount!==29||summary.activeDoorCount!==26||summary.windows?.windowAssemblies<20)
+ if(summary.doorCount!==29||summary.activeDoorCount!==25||summary.windows?.windowAssemblies<20)
   throw Error('Unexpected door/window model count');
  if(summary.openingRegistry?.verifiedDoorWallCutouts<26)
   throw Error('Not all IFC doorways have source-matched visual cutouts');

@@ -7,7 +7,7 @@ export const STAGE9_QA_POLICY=Object.freeze({
  schema:'autominds.spaces.stage9.quality.v1',
  expectedIfcLayers:76,knownIfcConversionExclusions:3,
  expectedSourceElements:2575,
- activeDoors:26,sourceCirculationRoutes:5,sourceBalconies:3,
+ activeDoors:25,sourceCirculationRoutes:5,sourceBalconies:3,
  maximumDesktopDpr:1.3,maximumCompactDpr:1.0,
  compactScreenCutoffCssPx:760,
  glbBudgetBytes:75*1024*1024,

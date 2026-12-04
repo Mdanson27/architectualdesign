@@ -3,7 +3,7 @@
 export const BEDROOMS = [
   {id:'F-MASTER',label:'Master bedroom',level:'first',area:35,guid:'2PcY9PPLv9nunsoCesQNL5',
    outline:[[112.40,-9.24],[119.72,-9.24],[119.72,-4.49],[112.40,-4.49]],
-   width:1.70,length:2.02,angle:Math.PI,center:[118.54,-5.62],sides:[-.99,1.01],
+   width:1.70,length:2.02,angle:Math.PI,center:[116.75,-5.62],sides:[-.99,1.01],
    entrance:'0whBkx5f5FpRgFR0PhBcbL',wardrobe:[117.15,-12.55],bath:[113.44,-12.22]},
   {id:'G-BEDROOM',label:'Ground-floor bedroom',level:'ground',area:20,guid:'3i6C5GLYbF4QLVUzZHeHnu',
    outline:[[114.41,-13.64],[118.60,-13.64],[118.60,-9.45],[112.91,-9.45],[112.91,-11.01],[114.41,-11.01]],
