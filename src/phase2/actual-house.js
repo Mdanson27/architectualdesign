@@ -2676,3 +2676,34 @@ renderer.setAnimationLoop(animate);
 window.addEventListener('resize',syncViewport);
 window.visualViewport?.addEventListener('resize',syncViewport);
 console.info('[AutoMinds SPACES] Source-based full-house walkthrough initialized: architecture from IFC, appearance approximated from original renders.');
+
+// Render-only branch: capture the published model at a human eye height.
+// Available exclusively in the local QA browser. No cutaway / floor removal.
+if(qaPage) window.__AutoMindsCinema={
+ ready:()=>state.initialReady&&state.layers.size===76,
+ start:(width,height)=>{
+  if(!state.initialReady||state.layers.size!==76)throw Error('Full source model required');
+  phase12ReferenceCapture=true;phase12Graphics.suspend();
+  renderer.setAnimationLoop(null);orbit.enabled=false;
+  state.sectionEnabled=false;state.showFurniture=true;state.enhancedFurniture=true;
+  state.showSurroundings=true;state.floor='all';refreshVisibility();
+  renderer.setPixelRatio(1);renderer.setSize(width,height,false);
+  camera.aspect=width/height;camera.updateProjectionMatrix();
+  return {layers:state.layers.size,size:[renderer.domElement.width,renderer.domElement.height]};
+ },
+ shot:({level,eye,target,fov,night})=>{
+  if(!state.initialReady||state.sectionEnabled)throw Error('Cinematic full architecture required');
+  if(state.night!==night)toggleLighting();
+  state.floor=level;state.sectionEnabled=false;refreshVisibility();
+  const x=eye[0]-state.origin.x,z=eye[2]-state.origin.z,datum=level==='first'?3.3:0;
+  const floor=sampleGround(x,z,datum,.42,.68)?.y;
+  camera.position.set(x,eye[1],z);camera.fov=fov;camera.updateProjectionMatrix();
+  camera.lookAt(target[0]-state.origin.x,target[1],target[2]-state.origin.z);
+  camera.updateMatrixWorld(true);state.decor?.focus(camera.position);
+  state.phase15?.forceReflection();
+  if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:false});
+  else renderer.render(scene,camera);
+  return {jpeg:renderer.domElement.toDataURL('image/jpeg',.96),floor:floor??null,
+   camera:eye,target,level,night,sectionEnabled:state.sectionEnabled,drawCalls:renderer.info.render.calls};
+ }
+};

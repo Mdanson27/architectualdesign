@@ -1,0 +1,57 @@
+name: Render all rooms - day and night
+on:
+  push:
+    branches: [cinematic/all-rooms-day-night]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: all-rooms-cinematic
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install capture and encoding tools
+        run: |
+          command -v google-chrome
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          curl --fail --location --retry 3 --output /tmp/ktx-4.4.2.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb
+          echo 'ca635ed489d8bf54fac8d7687056c651193de0740830a7738cc034adc63e3027  /tmp/ktx-4.4.2.deb' | sha256sum --check
+          sudo dpkg -i /tmp/ktx-4.4.2.deb
+      - name: Build the actual latest house
+        run: npm run build
+        env:
+          GITHUB_PAGES: 'true'
+          VITE_PUBLIC_PREVIEW: 'true'
+          PHASE13_REQUIRE_KTX2: '1'
+      - name: Capture 50 actual interior and balcony views
+        run: node tests/render-all-rooms-cinematic.mjs
+      - name: Encode one day-night architectural film
+        run: python3 scripts/encode-all-rooms-cinematic.py
+      - name: Upload individual room frames and camera audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cinematic-room-review
+          path: |
+            cinematic-output/*.jpg
+            cinematic-output/room-captures.json
+          if-no-files-found: ignore
+      - name: Upload the standalone MP4
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoMinds-Spaces-All-Rooms-Day-Night
+          path: |
+            cinematic-output/AutoMinds-Spaces-All-Rooms-Day-Night.mp4
+            cinematic-output/video-verification.json
+          compression-level: 0
+          if-no-files-found: error
