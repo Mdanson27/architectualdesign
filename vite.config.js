@@ -10,7 +10,8 @@ export default defineConfig({
       input: {
         home: resolve(import.meta.dirname, 'index.html'),
         actualHouse: resolve(import.meta.dirname, 'actual-house.html'),
-        furnitureReview: resolve(import.meta.dirname, 'phase14-review.html')
+        furnitureReview: resolve(import.meta.dirname, 'phase14-review.html'),
+        streamingQA: resolve(import.meta.dirname, 'phase18-streaming-qa.html')
       }
     }
   }
