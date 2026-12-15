@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import './actual-house.css';
 import {installImmersiveSidebar} from './phase18-immersive-sidebar.js';
+import {createPhase18Diagnostics,estimateSceneResources} from './phase18-diagnostics.js';
 import {createBedroomInstallation} from './phase16-bedrooms.js';
 import {insidePolygon} from './stage1-plan-crosswalk.js';
 import {BEDROOMS,MASTER_BATH} from './phase16-plan.js';
@@ -58,6 +59,7 @@ const assetURL = file => import.meta.env.BASE_URL + String(file).replace(/^\/+/,
 const publicPreview = import.meta.env.VITE_PUBLIC_PREVIEW === 'true';
 const qaPage=new URLSearchParams(location.search).has('qa')&&
  (location.hostname==='localhost'||location.hostname==='127.0.0.1');
+const phase18Diag=createPhase18Diagnostics({enabled:qaPage&&new URLSearchParams(location.search).has('diagnostics')});
 if(publicPreview&&!qaPage)document.documentElement.classList.add('production-design');
 if(publicPreview){
  // Private plans and client render references are intentionally excluded from the public site.
@@ -77,6 +79,7 @@ const refs = [
 ];
 const phase12Graphics=createAdaptiveGraphics({deviceMemory:navigator.deviceMemory});
 let phase12ReferenceCapture=false;
+phase18Diag?.mark('renderer-create-start');
 const renderer = new THREE.WebGLRenderer({
  antialias:true,
  powerPreference:'high-performance',
@@ -84,6 +87,8 @@ const renderer = new THREE.WebGLRenderer({
  preserveDrawingBuffer:qaPage,
  alpha:false
 });
+phase18Diag?.bindCanvas(renderer.domElement);
+phase18Diag?.mark('renderer-created');
 renderer.setPixelRatio(phase12Graphics.pixelRatio(window.devicePixelRatio||1,window.innerWidth,window.innerHeight));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -139,6 +144,13 @@ let toastTimer=null,lastMapUpdate=0,lastHudUpdate=0;
 let phase10Renderer=null;
 let phase11Loading=null,layerSync=null,phase11QAClockOffset=0;
 const phase10Indexes=new Map();
+if(phase18Diag)phase18Diag.bindRuntime(()=>{
+ const graphics=phase12Graphics.status(),batch=phase10Renderer?.status()??null;
+ const x=camera.position.x+state.origin.x,z=camera.position.z+state.origin.z;
+ const floor=state.mode==='walk'?(state.footY>=2.5?'first':'ground'):state.floor;
+ const room=state.mode==='walk'?state.stage1RoomAudit?.plan?.preliminarySourceCrosswalk?.entries.find(e=>e.level===floor&&e.provisionalIfcXZVertices?.length&&insidePolygon([x,z],e.provisionalIfcXZVertices)):null;
+ return {graphics,floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
+},()=>estimateSceneResources(scene,state.meshes));
 function toast(message){
  $('toast').textContent=message;$('toast').classList.add('show');
  clearTimeout(toastTimer);
@@ -927,9 +939,14 @@ async function syncSourceLayers(initialManifest){
  }
  phase11Loading=await loadLayersInOrder(newEntries,{
   concurrency:loadingConcurrency(navigator.deviceMemory),
-  load:layer=>phase13Assets.load(layer),
+  load:layer=>{
+   if(!phase18Diag?.active)return phase13Assets.load(layer);
+   phase18Diag.startLayer(layer.name);
+   return phase13Assets.load(layer).then(value=>{phase18Diag.finishLayer(layer.name,true);return value;},err=>{phase18Diag.finishLayer(layer.name,false);throw err;});
+  },
   attach:async(layer,gltf)=>{
    const elements=await addSourceLayer(layer,gltf);
+   if(phase18Diag?.active)phase18Diag.mark('layer-attached',{id:layer.name,elements});
    // Hold introduction until all structural and furnishing files have loaded.
    // The earlier 3-layer trigger framed the camera before surrounding walls arrived.
    let numerator=state.layers.size,denominator=state.totalLayers;
@@ -939,19 +956,24 @@ async function syncSourceLayers(initialManifest){
    if(state.loadedLayers%5===0)await new Promise(resolve=>setTimeout(resolve,0));
   },onError:(layer,err)=>{
    console.warn('[AutoMinds Source] Layer failed',layer.name,err);
+   if(phase18Diag?.active)phase18Diag.warn('Layer '+layer.name+': '+String(err));
    toast('Some source components could not be displayed: '+layer.name);
   }
  });
+ if(phase18Diag?.active)phase18Diag.mark('enhancements-start');
  setupEnhancements();
+ if(phase18Diag?.active)phase18Diag.mark('enhancements-complete');
  // Rebuild only on a new source-layer import, not on the animation loop.
  phase10Renderer?.dispose();
  phase10Indexes.clear();
+ if(phase18Diag?.active)phase18Diag.mark('batching-start');
  phase10Renderer=createPhase10Renderer({scene,sourceRecords:state.meshes,residency:createPhase11Residency({now:()=>performance.now()+(qaPage?phase11QAClockOffset:0)}),
   roots:[sourceRoot,state.siteContext?.root,state.stage4LivingDining?.root,state.phase15?.root,
    state.stage5BedroomsStudy?.root,state.stage6WetAreas?.root,
    state.stage7StairsBalconiesLighting?.root,state.dining?.root,
    ...[...state.decor.rooms.values()].map(room=>room.zone),state.movedSofa?.root,state.stairSafety?.root,
    state.balconies?.root]});
+ if(phase18Diag?.active)phase18Diag.mark('batching-complete');
  console.info('[Phase 10 render optimization]',phase10Renderer.status());
  if(!state.initialReady)startIntro();
  else if(state.mode==='orbit'&&!state.stairHighlight&&!state.showGatePreview){
@@ -970,6 +992,7 @@ async function syncSourceLayers(initialManifest){
 function startIntro(){
  if(state.initialReady)return;
  state.initialReady=true;
+ if(phase18Diag?.active)phase18Diag.ready();
  $('loading').classList.add('hidden');
  if(publicPreview||new URLSearchParams(location.search).has('preview')){
   $('intro').classList.add('hidden');
@@ -987,6 +1010,7 @@ function startIntro(){
 }
 async function begin(){
  try{
+  if(phase18Diag?.active)phase18Diag.mark('manifest-fetch-start');
   const [metaResp,elementResp]=await Promise.all([
    fetch(assetURL('/ifc/house/manifest.json')+'?x='+Date.now(),{cache:'no-store'}),
    fetch(assetURL('/ifc/house/source-elements.json'),{cache:'force-cache'})
@@ -996,7 +1020,10 @@ async function begin(){
   const [manifest,map]=await Promise.all([metaResp.json(),elementResp.json()]);
   state.elements=map;
   state.sourceManifest=manifest;
+  if(phase18Diag?.active)phase18Diag.mark('manifest-ready',{layers:manifest.layers.length,elements:Object.keys(map).length});
+  if(phase18Diag?.active)phase18Diag.mark('textures-start');
   phase13Textures=await loadStudioKTX2({renderer,assetURL,manifest:manifest.phase13Textures,maps,materials:mat,qaPage});
+  if(phase18Diag?.active)phase18Diag.mark('textures-ready',{available:phase13Textures.available});
   const requestedFloor=new URLSearchParams(location.search).get('floor');
   if(['ground','first','second'].includes(requestedFloor)){
    state.floor=requestedFloor;
@@ -1012,7 +1039,7 @@ async function begin(){
   // manifest every 35 seconds in normal production visitor sessions.
   if(!publicPreview||qaPage)
    setInterval(()=>syncNewLayers().catch(err=>console.warn('Layer manifest poll failed',err)),35000);
- }catch(e){fatal(e?.message||e)}
+ }catch(e){if(phase18Diag?.active){phase18Diag.warn(e?.message||e);phase18Diag.mark('initialization-failed');}fatal(e?.message||e)}
 }
 begin();
 
@@ -1246,6 +1273,10 @@ renderer.domElement.addEventListener('click',()=>{
  if(state.mode==='walk'&&!fps.isLocked&&!matchMedia('(pointer:coarse)').matches)fps.lock();
 });
 function detectObstacle(oldX,oldZ,nextX,nextZ,footY){
+ if(!phase18Diag?.active)return detectObstacleCore(oldX,oldZ,nextX,nextZ,footY);
+ const t=performance.now();try{return detectObstacleCore(oldX,oldZ,nextX,nextZ,footY);}finally{phase18Diag.sample('collision',performance.now()-t);}
+}
+function detectObstacleCore(oldX,oldZ,nextX,nextZ,footY){
  state.lastCollisionBlocker=null;
  const diff=new THREE.Vector3(nextX-oldX,0,nextZ-oldZ);
  const distance=diff.length();
@@ -2059,7 +2090,7 @@ function syncViewport(){
 function animate(){
  const dt=Math.min(clock.getDelta(),.06);
  // Avoid GPU drawing for hidden tabs; the clock still consumes elapsed time.
- if(document.hidden)return;
+ if(document.hidden){if(phase18Diag?.active)phase18Diag.suspend();return;}
  if(!state.initialReady){phase12Graphics.suspend();return;} // No unnecessary GPU uploads under the loading overlay.
  if(!(qaPage&&phase12ReferenceCapture))phase12Graphics.tick(performance.now());
  syncViewport(); // Reconcile even if the browser coalesces/delays resize events.
@@ -2082,8 +2113,10 @@ function animate(){
  // saturating the software GPU with continuous duplicate reference frames.
  // This never affects public rendering or the preceding live adaptation tests.
  if(qaPage&&phase12ReferenceCapture)return;
+ const diagStart=phase18Diag?.active?performance.now():null;
  if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:true});
  else renderer.render(scene,camera);
+ if(diagStart!==null){const end=performance.now();phase18Diag.sample('render',end-diagStart);phase18Diag.frame(end);}
 }
 // Browser-only acceptance diagnostics. Available only on a locally hosted ?qa preview.
 // This is intentionally not installed on public review URLs or normal client sessions.
@@ -2675,7 +2708,7 @@ if(isLocalQA){
   }
  };
 }
-document.addEventListener('visibilitychange',()=>phase12Graphics.suspend());
+document.addEventListener('visibilitychange',()=>{phase12Graphics.suspend();if(phase18Diag?.active)phase18Diag.suspend();});
 renderer.setAnimationLoop(animate);
 window.addEventListener('resize',syncViewport);
 window.visualViewport?.addEventListener('resize',syncViewport);
