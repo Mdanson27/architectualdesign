@@ -147,6 +147,9 @@ jobs:
             analysis/stage1-room-candidate-crosswalk.json
             analysis/stage1-dining-draft.png
           if-no-files-found: ignore
+      - name: Require explicit Phase 18 production authorization and acceptance
+        if: github.ref == 'refs/heads/main'
+        run: node scripts/phase18-release-gate.mjs --require-approved
       - name: Upload pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
