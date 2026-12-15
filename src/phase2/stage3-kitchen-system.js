@@ -238,6 +238,7 @@ export function createStage3KitchenSystem({
   if(!enabled)return;
   phase14d?.update(delta,opening);
   progress=THREE.MathUtils.damp(progress,opening?1:0,11,Math.min(.1,Math.max(0,delta)));
+  if(Math.abs(progress-(opening?1:0))<.001)progress=opening?1:0;
   for(const drawer of drawers){
    drawer.node.position.copy(drawer.base);
    if(drawer.axis==='x')drawer.node.position.z-=progress*.21;
@@ -272,5 +273,5 @@ export function createStage3KitchenSystem({
   for(const material of [...Object.values(palette),ivory,stone,wood,cream])material.dispose();
   scene.remove(root);
  }
- return {root,groups,enable,setOptions,openStorage,update,updateVisibility,status,dispose};
+ return {root,groups,enable,setOptions,openStorage,update,updateVisibility,status,dispose,isAnimating:()=>enabled&&Math.abs(progress-(opening?1:0))>=.001};
 }
