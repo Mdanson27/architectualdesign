@@ -17,6 +17,7 @@ export function validatePanoramaManifest(m,{allowReview=false}={}){
  const seen=new Set();
  for(const v of m.views){
   if(m.reviewOnly)check(v.review==='pending'&&v.renderPolicy===m.renderPolicy,'Invalid review provenance');
+  else check(!v.review&&!v.renderPolicy,'Preview render policy is not accepted in a release catalog');
   check(LOCATIONS.some(l=>l.id===v.id)&&['day','night'].includes(v.light)&&!seen.has(v.id+'/'+v.light),'Invalid or duplicate view');seen.add(v.id+'/'+v.light);
   check(Array.isArray(v.eye)&&v.eye.length===3&&v.eye.every(Number.isFinite)&&v.floorVerified===true&&v.width===v.height&&Number.isInteger(v.width)&&v.width>0&&v.width<=MAX_IMAGE_EDGE,'Unverified viewpoint or invalid size');
   check(Array.isArray(v.faces)&&v.faces.length===6,'Incomplete panorama');
