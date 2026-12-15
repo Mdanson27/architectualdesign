@@ -7,6 +7,7 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import './actual-house.css';
 import {installImmersiveSidebar} from './phase18-immersive-sidebar.js';
 import {createPhase18Diagnostics,estimateSceneResources} from './phase18-diagnostics.js';
+import {readDeviceHints,readGraphicsCapabilities,classifyDevice,limitDevicePixelRatio} from './phase18-device-capabilities.js';
 import {createBedroomInstallation} from './phase16-bedrooms.js';
 import {insidePolygon} from './stage1-plan-crosswalk.js';
 import {BEDROOMS,MASTER_BATH} from './phase16-plan.js';
@@ -77,19 +78,36 @@ const refs = [
  ['R12','First-Floor Bedroom 3 Sleeping'],['R13','Bedroom 3 Dressing Retreat'],
  ['R14','Study Room Area']
 ];
-const phase12Graphics=createAdaptiveGraphics({deviceMemory:navigator.deviceMemory});
+let phase18Hints=readDeviceHints(window),phase18Gpu=null;
+let phase18Device=classifyDevice(phase18Hints),phase18ContextLost=false,phase18ContextLosses=0;
 let phase12ReferenceCapture=false;
-phase18Diag?.mark('renderer-create-start');
-const renderer = new THREE.WebGLRenderer({
- antialias:true,
- powerPreference:'high-performance',
- // Allow deterministic original WebGL canvas captures in local QA only.
- preserveDrawingBuffer:qaPage,
- alpha:false
-});
+phase18Diag?.mark('renderer-create-start',{device:phase18Device});
+let renderer;
+try{
+ renderer=new THREE.WebGLRenderer({
+  ...phase18Device.rendererOptions,
+  // Retain deterministic legacy reference captures in localhost QA only.
+  ...(qaPage?{antialias:true,powerPreference:'high-performance'}:{}),
+  preserveDrawingBuffer:qaPage,alpha:false
+ });
+}catch(e){
+ phase18Gpu=readGraphicsCapabilities(null);phase18Device=classifyDevice(phase18Hints,phase18Gpu);
+ phase18Diag?.mark('renderer-unavailable',{device:phase18Device});
+ fatal('Interactive 3D is unavailable on this browser or device. WebGL 2 is required. The lightweight non-3D viewer is not yet available.');
+ throw e;
+}
+phase18Gpu=readGraphicsCapabilities(renderer.getContext());
+phase18Device=classifyDevice(phase18Hints,phase18Gpu);
+const phase12Graphics=createAdaptiveGraphics({initialLevel:phase18Device.initialLevel});
+function phase18PixelRatio(dpr,w,h){return limitDevicePixelRatio(phase12Graphics.pixelRatio(dpr,w,h),w,h,phase18Gpu);}
+function phase18DeviceStatus(){return {hints:phase18Hints,gpu:phase18Gpu,classification:phase18Device,contextLost:phase18ContextLost,contextLosses:phase18ContextLosses,graphics:phase12Graphics.status()};}
+renderer.domElement.addEventListener('webglcontextlost',()=>{phase18ContextLost=true;phase18ContextLosses++;phase12Graphics.resetConservative();phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);phase18ContextLost=false;phase12Graphics.resetConservative();});
+const phase18Connection=navigator.connection??navigator.mozConnection??navigator.webkitConnection;
+phase18Connection?.addEventListener?.('change',()=>{const wasWeak=phase18Device.weakNetwork;phase18Hints=readDeviceHints(window);phase18Device=classifyDevice(phase18Hints,phase18Gpu);if(!wasWeak&&phase18Device.weakNetwork)phase12Graphics.resetConservative();});
 phase18Diag?.bindCanvas(renderer.domElement);
-phase18Diag?.mark('renderer-created');
-renderer.setPixelRatio(phase12Graphics.pixelRatio(window.devicePixelRatio||1,window.innerWidth,window.innerHeight));
+phase18Diag?.mark('renderer-created',{device:phase18DeviceStatus()});
+renderer.setPixelRatio(phase18PixelRatio(window.devicePixelRatio||1,window.innerWidth,window.innerHeight));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -149,7 +167,7 @@ if(phase18Diag)phase18Diag.bindRuntime(()=>{
  const x=camera.position.x+state.origin.x,z=camera.position.z+state.origin.z;
  const floor=state.mode==='walk'?(state.footY>=2.5?'first':'ground'):state.floor;
  const room=state.mode==='walk'?state.stage1RoomAudit?.plan?.preliminarySourceCrosswalk?.entries.find(e=>e.level===floor&&e.provisionalIfcXZVertices?.length&&insidePolygon([x,z],e.provisionalIfcXZVertices)):null;
- return {graphics,floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
+ return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
 },()=>estimateSceneResources(scene,state.meshes));
 function toast(message){
  $('toast').textContent=message;$('toast').classList.add('show');
@@ -938,7 +956,7 @@ async function syncSourceLayers(initialManifest){
   return;
  }
  phase11Loading=await loadLayersInOrder(newEntries,{
-  concurrency:loadingConcurrency(navigator.deviceMemory),
+  concurrency:phase18Device.loadingConcurrency,
   load:layer=>{
    if(!phase18Diag?.active)return phase13Assets.load(layer);
    phase18Diag.startLayer(layer.name);
@@ -2080,7 +2098,7 @@ renderer.domElement.addEventListener('pointercancel',e=>{if(e.pointerId===lookPo
 let viewportWidth=innerWidth,viewportHeight=innerHeight,viewportDpr=renderer.getPixelRatio();
 function syncViewport(){
  const width=Math.max(1,innerWidth),height=Math.max(1,innerHeight);
- const dpr=qaPage&&phase12ReferenceCapture?productionPixelRatio(devicePixelRatio||1,width):phase12Graphics.pixelRatio(devicePixelRatio||1,width,height);
+ const dpr=qaPage&&phase12ReferenceCapture?limitDevicePixelRatio(productionPixelRatio(devicePixelRatio||1,width),width,height,phase18Gpu):phase18PixelRatio(devicePixelRatio||1,width,height);
  if(width===viewportWidth&&height===viewportHeight&&dpr===viewportDpr)return;
  camera.aspect=width/height;camera.updateProjectionMatrix();
  if(dpr!==viewportDpr)renderer.setPixelRatio(dpr);
@@ -2090,7 +2108,7 @@ function syncViewport(){
 function animate(){
  const dt=Math.min(clock.getDelta(),.06);
  // Avoid GPU drawing for hidden tabs; the clock still consumes elapsed time.
- if(document.hidden){if(phase18Diag?.active)phase18Diag.suspend();return;}
+ if(document.hidden||phase18ContextLost){phase12Graphics.suspend();if(phase18Diag?.active)phase18Diag.suspend();return;}
  if(!state.initialReady){phase12Graphics.suspend();return;} // No unnecessary GPU uploads under the loading overlay.
  if(!(qaPage&&phase12ReferenceCapture))phase12Graphics.tick(performance.now());
  syncViewport(); // Reconcile even if the browser coalesces/delays resize events.
@@ -2431,6 +2449,7 @@ if(isLocalQA){
     originalFoliagePreserved:foliage.every(r=>r.mesh.geometry===r.geometry&&r.mesh.visible===r.visible)};
   },
   phase14abcAudit:()=>({furniture:auditFurniture({dining:state.dining?.root,sitting:state.stage4LivingDining?.groups['G-SITTING'],family:state.stage4LivingDining?.groups['F-FAMILY'],sourceRepositioned:state.movedSofa?.root,study:state.stage5BedroomsStudy?.groups['F-READING'],balconies:state.stage7StairsBalconiesLighting?.balconyGroup,kitchen:state.stage3Kitchen?.root},state.meshes),sofas:state.movedSofa?.summary?.sofaReplacements??[],unresolvedSofas:state.movedSofa?.summary?.unresolvedSofas??[],floor:state.stage2SurfaceSystem?.summary(),dining:state.stage4LivingDining?.status()?.diningOrientation,balcony:state.stage7StairsBalconiesLighting?.status()?.seatingOrientation}),
+  phase18DeviceStatus,
   phase13Status:()=>({loader:phase13Assets.status(),manifest:state.sourceManifest?.phase13??null,textures:phase13Textures,sourceLayers:state.layers.size}),
   stage9PerformanceStatus:()=>{
    const resources=performance.getEntriesByType('resource');
