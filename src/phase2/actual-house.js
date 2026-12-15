@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import './actual-house.css';
+import {installImmersiveSidebar} from './phase18-immersive-sidebar.js';
 import {createBedroomInstallation} from './phase16-bedrooms.js';
 import {insidePolygon} from './stage1-plan-crosswalk.js';
 import {BEDROOMS,MASTER_BATH} from './phase16-plan.js';
@@ -1762,7 +1763,8 @@ $('designStudioBtn').addEventListener('click',()=>{
  document.querySelector('.sidebar').classList.toggle('stage2Expanded',
   open&&window.innerWidth<=680);
 });
-$('stage2MobileBtn').addEventListener('click',()=>$('designStudioBtn').click());
+const phase18Sidebar=installImmersiveSidebar({app:$('app'),sidebar:$('exploreSidebar'),mobileButton:$('mobileExploreBtn')});
+$('stage2MobileBtn').addEventListener('click',()=>{phase18Sidebar.revealForStudio();$('designStudioBtn').click();});
 // Mobile production navigation shows every useful room/ground control without
 // requiring a finishes studio or exposing engineering diagnostics.
 function closeMobileExplore(){
@@ -1985,11 +1987,13 @@ renderer.domElement.addEventListener('dblclick',ev=>{
  enterWalk(new THREE.Vector3(hit.point.x,hit.point.y,hit.point.z));
 });
 document.addEventListener('keydown',ev=>{
+ if(ev.code==='Escape'&&phase18Sidebar.isImmersive()){phase18Sidebar.exitImmersive();return;}
+ if(ev.target?.closest?.('input,select,textarea,[contenteditable="true"]'))return;
+ if(ev.code==='KeyM'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){if(!ev.repeat){ev.preventDefault();if(ev.shiftKey)toggleMap();else phase18Sidebar.toggle();}return;}
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(ev.code))ev.preventDefault();
  keys[ev.code]=true;
  if(ev.repeat)return;
  if(ev.code==='KeyE'&&state.mode==='walk')toggleNearestDoor();
- else if(ev.code==='KeyM')toggleMap();
  else if(ev.code==='KeyV')beginMeasure();
  else if(ev.code==='KeyR')showReference();
  else if(ev.code==='KeyL')toggleLighting();
