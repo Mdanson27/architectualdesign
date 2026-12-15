@@ -15,7 +15,7 @@ const triCount=g=>(g?.index?.count??g?.attributes?.position?.count??0)/3;
 const visible=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
 function safeMesh(o){
  const g=o?.geometry,m=o?.material;
- return !!(o?.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&!o.isBatchedMesh&&!o.children.length&&g?.isBufferGeometry&&g.attributes.position?.itemSize===3&&!g.attributes.position.isInterleavedBufferAttribute&&!Object.keys(g.morphAttributes??{}).length&&!o.morphTargetInfluences&&!Array.isArray(m)&&m?.visible&&m.depthTest&&m.depthWrite&&m.colorWrite&&!m.transparent&&m.opacity===1&&m.alphaTest===0&&!m.alphaHash&&!m.wireframe&&!m.displacementMap&&!m.clippingPlanes?.length&&!m.polygonOffset&&m.depthFunc===THREE.LessEqualDepth&&g.drawRange.start===0&&g.drawRange.count>=(g.index?.count??g.attributes.position.count)&&o.onBeforeRender===THREE.Object3D.prototype.onBeforeRender&&o.onAfterRender===THREE.Object3D.prototype.onAfterRender&&m.onBeforeCompile===THREE.Material.prototype.onBeforeCompile&&(m.isMeshStandardMaterial||m.isMeshBasicMaterial)&&o.matrixWorld.determinant()>0);
+ return !!(o?.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&!o.isBatchedMesh&&!o.children.length&&g?.isBufferGeometry&&g.attributes.position?.itemSize===3&&!g.attributes.position.isInterleavedBufferAttribute&&!Object.keys(g.morphAttributes??{}).length&&!o.morphTargetInfluences&&!Array.isArray(m)&&m?.visible&&m.depthTest&&m.depthWrite&&m.colorWrite&&!m.transparent&&m.opacity===1&&m.alphaTest===0&&!m.alphaHash&&!m.wireframe&&!m.displacementMap&&!m.clippingPlanes?.length&&!m.polygonOffset&&!m.stencilWrite&&m.blending===THREE.NormalBlending&&m.depthFunc===THREE.LessEqualDepth&&g.drawRange.start===0&&g.drawRange.count>=(g.index?.count??g.attributes.position.count)&&o.onBeforeRender===THREE.Object3D.prototype.onBeforeRender&&o.onAfterRender===THREE.Object3D.prototype.onAfterRender&&m.onBeforeCompile===THREE.Material.prototype.onBeforeCompile&&(m.isMeshStandardMaterial||m.isMeshBasicMaterial)&&o.matrixWorld.determinant()>0);
 }
 const cross=(a,b,p)=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);
 function inside(t,p){const sign=t.area>0?1:-1;return sign*cross(t.a,t.b,p)>EPS&&sign*cross(t.b,t.c,p)>EPS&&sign*cross(t.c,t.a,p)>EPS;}
@@ -26,7 +26,7 @@ export function occludesProjectedBounds(t,b){
 // Single-triangle coverage is deliberately conservative; no bounding-box wall
 // occluders or approximate room masks. Real gaps and shader-cut walls fail open.
 export function createVisibilityPass({occluders=[],candidates=[],maxTriangles=256,maxCandidates=600,gridSize=8}={}){
- const cache=new WeakMap(),boxCache=new WeakMap(),frustum=new THREE.Frustum(),viewProjection=new THREE.Matrix4();
+ const occluderSet=new Set(occluders),cache=new WeakMap(),boxCache=new WeakMap(),frustum=new THREE.Frustum(),viewProjection=new THREE.Matrix4();
  const v=new THREE.Vector3(),ndc=new THREE.Vector3(),worldBox=new THREE.Box3();
  const stats={frames:0,eligibleOccluders:0,projectedOccluders:0,tested:0,frustumHidden:0,occluded:0,trianglesOmitted:0,bypassed:false};
  function localBox(g){const pos=g.attributes.position,old=boxCache.get(g);if(old?.pos===pos&&old.version===pos.version)return old.box;
@@ -57,7 +57,7 @@ export function createVisibilityPass({occluders=[],candidates=[],maxTriangles=25
  }
  function run({scene,camera,renderer,render,enabled=true,roomContext=null}){
   Object.assign(stats,{eligibleOccluders:0,projectedOccluders:0,tested:0,frustumHidden:0,occluded:0,trianglesOmitted:0,bypassed:false,roomContext});
-  if(!enabled||!camera?.isPerspectiveCamera&&!camera?.isOrthographicCamera||renderer?.shadowMap?.enabled||renderer?.clippingPlanes?.length||renderer?.xr?.isPresenting){stats.bypassed=true;return render();}
+  if(!enabled||!camera?.isPerspectiveCamera&&!camera?.isOrthographicCamera||renderer?.shadowMap?.enabled||renderer?.clippingPlanes?.length||renderer?.xr?.isPresenting||scene.overrideMaterial){stats.bypassed=true;return render();}
   stats.frames++;scene.updateMatrixWorld(true);camera.updateWorldMatrix(true,false);
   viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(viewProjection,camera.coordinateSystem);
@@ -80,7 +80,7 @@ export function createVisibilityPass({occluders=[],candidates=[],maxTriangles=25
   try{
    for(const o of candidates){
     if(stats.tested>=maxCandidates)break;
-    if(!visible(o)||!safeMesh(o)||!camera.layers.test(o.layers)||!o.frustumCulled||occluders.includes(o))continue;stats.tested++;
+    if(!visible(o)||!safeMesh(o)||!camera.layers.test(o.layers)||!o.frustumCulled||occluderSet.has(o))continue;stats.tested++;
     worldBox.copy(localBox(o.geometry)).applyMatrix4(o.matrixWorld);
     let hide=!frustum.intersectsBox(worldBox);
     if(hide)stats.frustumHidden++;
