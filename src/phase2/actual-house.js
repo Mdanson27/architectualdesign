@@ -41,6 +41,7 @@ import {createAdaptiveGraphics,graphicsPixelRatio} from './phase12-adaptive-grap
 import {createCompressedAssetLoader} from './phase13-compressed-assets.js';
 import {drawStudioTexture,STUDIO_TEXTURE_NAMES} from './phase13-studio-textures.js';
 import {loadStudioKTX2} from './phase13-ktx2.js';
+import {chooseStudioTextureResolution,textureMipBytes,textureAnisotropy} from './phase18-texture-policy.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {auditFurniture} from './phase14abc-integration.js';
 import {createPhase15Integration} from './phase15-integration.js';
@@ -167,7 +168,7 @@ if(phase18Diag)phase18Diag.bindRuntime(()=>{
  const x=camera.position.x+state.origin.x,z=camera.position.z+state.origin.z;
  const floor=state.mode==='walk'?(state.footY>=2.5?'first':'ground'):state.floor;
  const room=state.mode==='walk'?state.stage1RoomAudit?.plan?.preliminarySourceCrosswalk?.entries.find(e=>e.level===floor&&e.provisionalIfcXZVertices?.length&&insidePolygon([x,z],e.provisionalIfcXZVertices)):null;
- return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
+ return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,texturePolicy:phase18TextureStatus(),canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
 },()=>estimateSceneResources(scene,state.meshes));
 function toast(message){
  $('toast').textContent=message;$('toast').classList.add('show');
@@ -185,14 +186,16 @@ function fatal(message){
  $('intro').classList.add('hidden');
  $('error').classList.remove('hidden');
 }
+const phase18TextureResolution=chooseStudioTextureResolution({device:phase18Device,hints:phase18Hints,gpu:phase18Gpu,qaPage});
 function texture(type){
- const c=drawStudioTexture(type);
+ const c=drawStudioTexture(type,phase18TextureResolution);
  const t=new THREE.CanvasTexture(c);
- t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;
+ t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=textureAnisotropy(phase18TextureResolution,renderer.capabilities.getMaxAnisotropy());
  return t;
 }
 const maps={plaster:texture('plaster'),marble:texture('marble'),wood:texture('wood'),ash:texture('ash'),caramel:texture('caramel'),stone:texture('stone')};
-let phase13Textures={available:false,decoded:0,applied:0,fallbacks:0,textures:[]};
+let phase13Textures={available:false,decoded:0,applied:0,fallbacks:0,textures:[],resolution:phase18TextureResolution};
+function phase18TextureStatus(){return {resolution:phase18TextureResolution,sharedStudioMaps:Object.keys(maps).length,rgba8MipEquivalentBytes:Object.keys(maps).length*textureMipBytes(phase18TextureResolution,phase18TextureResolution),baselineRgba8MipEquivalentBytes:Object.keys(maps).length*textureMipBytes(512,512),actualGpuBytes:null,compressed:phase13Textures};}
 function material(color,roughness=.7,metalness=0,map=null,extra={}){
  return new THREE.MeshStandardMaterial({color,roughness,metalness,map,side:THREE.DoubleSide,...extra});
 }
@@ -1040,7 +1043,7 @@ async function begin(){
   state.sourceManifest=manifest;
   if(phase18Diag?.active)phase18Diag.mark('manifest-ready',{layers:manifest.layers.length,elements:Object.keys(map).length});
   if(phase18Diag?.active)phase18Diag.mark('textures-start');
-  phase13Textures=await loadStudioKTX2({renderer,assetURL,manifest:manifest.phase13Textures,maps,materials:mat,qaPage});
+  phase13Textures=await loadStudioKTX2({renderer,assetURL,manifest:manifest.phase13Textures,maps,materials:mat,qaPage,resolution:phase18TextureResolution});
   if(phase18Diag?.active)phase18Diag.mark('textures-ready',{available:phase13Textures.available});
   const requestedFloor=new URLSearchParams(location.search).get('floor');
   if(['ground','first','second'].includes(requestedFloor)){
@@ -2450,6 +2453,7 @@ if(isLocalQA){
   },
   phase14abcAudit:()=>({furniture:auditFurniture({dining:state.dining?.root,sitting:state.stage4LivingDining?.groups['G-SITTING'],family:state.stage4LivingDining?.groups['F-FAMILY'],sourceRepositioned:state.movedSofa?.root,study:state.stage5BedroomsStudy?.groups['F-READING'],balconies:state.stage7StairsBalconiesLighting?.balconyGroup,kitchen:state.stage3Kitchen?.root},state.meshes),sofas:state.movedSofa?.summary?.sofaReplacements??[],unresolvedSofas:state.movedSofa?.summary?.unresolvedSofas??[],floor:state.stage2SurfaceSystem?.summary(),dining:state.stage4LivingDining?.status()?.diningOrientation,balcony:state.stage7StairsBalconiesLighting?.status()?.seatingOrientation}),
   phase18DeviceStatus,
+  phase18TextureStatus,
   phase13Status:()=>({loader:phase13Assets.status(),manifest:state.sourceManifest?.phase13??null,textures:phase13Textures,sourceLayers:state.layers.size}),
   stage9PerformanceStatus:()=>{
    const resources=performance.getEntriesByType('resource');
