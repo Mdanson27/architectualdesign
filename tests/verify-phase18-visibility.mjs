@@ -8,7 +8,7 @@ function wall(vertices=[-8,-8,-5,8,-8,-5,0,8,-5]){
 }
 function furniture(x=0,z=-8){const o=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),new THREE.MeshStandardMaterial());o.position.set(x,0,z);return o;}
 function run(w,objects,opts={}){
- const scene=new THREE.Scene();scene.add(w,...objects);const c=camera(),pass=createVisibilityPass({occluders:[w],candidates:objects});let observed;
+ const scene=new THREE.Scene();scene.add(w,...objects);const c=camera(),pass=createVisibilityPass({occluders:[w],candidates:objects,maxWorkMs:Infinity});let observed;
  pass.run({scene,camera:c,renderer:{shadowMap:{enabled:false}},render:()=>{observed=objects.map(o=>o.visible);},...opts});return {observed,status:pass.status(),scene,pass,c};
 }
 test('exact opaque triangle hides fully covered furniture only during render',()=>{
@@ -43,3 +43,5 @@ test('depth overlap and edge contact never count as fully occluded',()=>{
  assert(!occludesProjectedBounds(t,{minX:-.1,maxX:.1,minY:-.1,maxY:.1,nearDepth:5.01}));
  assert(!occludesProjectedBounds(t,{minX:0,maxX:.5,minY:0,maxY:0,nearDepth:6}));
 });
+
+test('bounded work fails open when budget is exhausted',()=>{const scene=new THREE.Scene(),w=wall(),a=furniture();scene.add(w,a);let clock=0;const pass=createVisibilityPass({occluders:[w],candidates:[a],maxWorkMs:1,now:()=>++clock});pass.run({scene,camera:camera(),renderer:{},render:()=>assert(a.visible)});assert(pass.status().budgetReached);assert(a.visible);});
