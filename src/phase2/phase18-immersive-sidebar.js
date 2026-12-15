@@ -18,6 +18,9 @@ const CSS=`
 @media(max-width:680px){
  #phase18Restore{top:75px;left:8px}
  .phase18-sidebar-actions{order:-1}
+ #exploreSidebar:not(.mobileExpanded):not(.stage2Expanded){max-height:132px}
+ .phase18-sidebar-actions button{flex:1;min-width:0}
+ #app.phase18-immersive #phase18Restore{min-height:44px}
  #app.phase18-sidebar-hidden .touchJoystick{bottom:90px}
  #app.phase18-sidebar-hidden .touchLook{bottom:140px}
  #app.phase18-immersive .touchJoystick{bottom:24px}
@@ -64,7 +67,7 @@ export function installImmersiveSidebar({app,sidebar,mobileButton,doc=document,w
   immersed=false;apply();
   const shouldExit=ownedFullscreen&&exitFullscreen&&doc.fullscreenElement===app;
   ownedFullscreen=false;
-  if(shouldExit)Promise.resolve(doc.exitFullscreen?.()).catch(()=>{});
+  if(shouldExit){try{Promise.resolve(doc.exitFullscreen?.()).catch(()=>{});}catch{}}
   if(focus)(hidden?restore:immersive).focus({preventScroll:true});
  }
  async function enterImmersive(){
