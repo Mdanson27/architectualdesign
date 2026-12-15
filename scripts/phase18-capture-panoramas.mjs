@@ -37,7 +37,7 @@ try{
  else view=await evaluate('window.__AutoMindsQA.phase18PanoramaCapture('+JSON.stringify(room)+','+(light==='night')+','+size+')',60000);
  if(!view||view.error)throw Error(view?.error||'No capture');
  const files=view.faces.map((f,i)=>{if(f.name!==FACE_NAMES[i]||!f.jpeg.startsWith('data:image/jpeg;base64,'))throw Error('Invalid capture face');const bytes=Buffer.from(f.jpeg.split(',')[1],'base64'),sha256=createHash('sha256').update(bytes).digest('hex');if(bytes.length>MAX_IMAGE_BYTES||bytes[0]!==255||bytes[1]!==216||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)throw Error('Invalid JPEG');return {name:f.name,sha256,bytes:bytes.length,path:'phase18-panoramas/'+room+'.'+light+'.'+f.name+'.'+sha256.slice(0,16)+'.jpg',data:bytes};});
- const entry={...view,faces:files.map(({data,...f})=>f)};validatePanoramaManifest({...manifest,views:[...manifest.views,entry]});
+ const entry={...view,faces:files.map(({data,...f})=>f)};validatePanoramaManifest({...manifest,views:[...manifest.views,entry]},{allowReview:preview});
  for(const f of files)fs.writeFileSync(path.join(output,path.basename(f.path)),f.data);manifest.views.push(entry);fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
  report.captures.push({room,light,faces:6,bytes:files.reduce((n,f)=>n+f.bytes,0),eye:view.eye});save();console.log('CAPTURED',room,light);
  }catch(e){report.errors.push(room+'/'+light+': '+String(e));save();if(String(e).includes('CDP timeout'))throw e;}}
