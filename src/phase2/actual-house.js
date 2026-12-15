@@ -47,6 +47,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {auditFurniture} from './phase14abc-integration.js';
 import {createPhase15Integration} from './phase15-integration.js';
 import {createPhase10Renderer,createPhase10SpatialIndex} from './phase10-render-optimizer.js';
+import {createVisibilityPass,roomVisibilityContext} from './phase18-visibility.js';
 import {createPhase11Residency,loadLayersInOrder,loadingConcurrency} from './phase11-residency.js';
 import {createPlanCirculationCorrections} from './plan-circulation.js';
 import {implementOpenPlanMaidAccess,createMainEntranceWallFinish} from './open-plan-access.js';
@@ -161,7 +162,8 @@ const state={
  nextLayerIndex:0,totalLayers:0,loadedLayers:0,visibleMeshes:0
 };
 let toastTimer=null,lastMapUpdate=0,lastHudUpdate=0;
-let phase10Renderer=null;
+let phase10Renderer=null,phase18Visibility=null;
+const phase18VisibilityEnabled=qaPage&&new URLSearchParams(location.search).has('visibility');
 let phase11Loading=null,layerSync=null,phase11QAClockOffset=0;
 const phase10Indexes=new Map();
 if(phase18Diag)phase18Diag.bindRuntime(()=>{
@@ -169,7 +171,7 @@ if(phase18Diag)phase18Diag.bindRuntime(()=>{
  const x=camera.position.x+state.origin.x,z=camera.position.z+state.origin.z;
  const floor=state.mode==='walk'?(state.footY>=2.5?'first':'ground'):state.floor;
  const room=state.mode==='walk'?state.stage1RoomAudit?.plan?.preliminarySourceCrosswalk?.entries.find(e=>e.level===floor&&e.provisionalIfcXZVertices?.length&&insidePolygon([x,z],e.provisionalIfcXZVertices)):null;
- return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,texturePolicy:phase18TextureStatus(),offlineFurniture:offlineFurnitureStatus(),canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
+ return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,texturePolicy:phase18TextureStatus(),offlineFurniture:offlineFurnitureStatus(),visibility:phase18Visibility?.status()??null,canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
 },()=>estimateSceneResources(scene,state.meshes));
 function toast(message){
  $('toast').textContent=message;$('toast').classList.add('show');
@@ -995,6 +997,11 @@ async function syncSourceLayers(initialManifest){
    state.stage7StairsBalconiesLighting?.root,state.dining?.root,
    ...[...state.decor.rooms.values()].map(room=>room.zone),state.movedSofa?.root,state.stairSafety?.root,
    state.balconies?.root]});
+ if(phase18VisibilityEnabled){
+  const candidates=new Set(state.meshes.filter(r=>r.category==='furniture').map(r=>r.mesh));
+  scene.traverse(o=>{if(o.isMesh&&o.userData.phase14Asset&&!o.userData.phase14CollisionOnly)candidates.add(o);});
+  phase18Visibility=createVisibilityPass({occluders:state.meshes.filter(r=>r.category==='walls').map(r=>r.mesh),candidates:[...candidates]});
+ }
  if(phase18Diag?.active)phase18Diag.mark('batching-complete');
  console.info('[Phase 10 render optimization]',phase10Renderer.status());
  if(!state.initialReady)startIntro();
@@ -2140,8 +2147,11 @@ function animate(){
  // This never affects public rendering or the preceding live adaptation tests.
  if(qaPage&&phase12ReferenceCapture)return;
  const diagStart=phase18Diag?.active?performance.now():null;
- if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:true});
- else renderer.render(scene,camera);
+ const draw=()=>{if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:true});else renderer.render(scene,camera);};
+ if(phase18Visibility&&state.mode==='walk'&&state.walkZone==='house'&&!state.sectionEnabled){
+  const floor=state.footY>=2.5?'first':'ground';
+  phase18Visibility.run({scene,camera,renderer,render:draw,roomContext:roomVisibilityContext({x:camera.position.x+state.origin.x,z:camera.position.z+state.origin.z,floor})});
+ }else draw();
  if(diagStart!==null){const end=performance.now();phase18Diag.sample('render',end-diagStart);phase18Diag.frame(end);}
 }
 // Browser-only acceptance diagnostics. Available only on a locally hosted ?qa preview.
@@ -2460,6 +2470,7 @@ if(isLocalQA){
   phase18DeviceStatus,
   phase18TextureStatus,
   phase18OfflineFurnitureStatus:offlineFurnitureStatus,
+  phase18VisibilityStatus:()=>phase18Visibility?.status()??null,
   phase13Status:()=>({loader:phase13Assets.status(),manifest:state.sourceManifest?.phase13??null,textures:phase13Textures,sourceLayers:state.layers.size}),
   stage9PerformanceStatus:()=>{
    const resources=performance.getEntriesByType('resource');
