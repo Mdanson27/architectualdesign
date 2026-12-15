@@ -66,11 +66,11 @@ function insideRoom(bounds,sketch){
 export function choosePackage(layer,bounds){
  const [lo,hi]=bounds;
  const level=layer.level;
- if(!floors.includes(level)||level==='none')return 'shared-global';
  const exterior=hi[0]<envelope.minX||lo[0]>envelope.maxX||hi[2]<envelope.minZ||lo[2]>envelope.maxZ;
- // Exterior structural elements are still shared. Keep all structural/proxy
- // nodes in floor packages because repairs, stairs, doors and collisions are
- // assembled across the IFC source and cannot yet be independently unloaded.
+ // Only completely disjoint objects are exterior candidates; spanning objects
+ // and structural/proxy nodes remain shared, never exclusively room-owned.
+ if(structural.includes(layer.category)&&exterior)return 'shared-exterior';
+ if(!floors.includes(level)||level==='none')return 'shared-global';
  if(structural.includes(layer.category))return 'shared-'+level;
  if(layer.category!=='furniture')return 'shared-global';
  if(exterior)return 'exterior-furniture';
@@ -102,6 +102,7 @@ export function nodeSignature({json:j,bin},index){
 }
 function packageDefinitions(){
  const p=[{id:'shared-global',kind:'shared-architecture',dependencies:[]},...['ground','first','second'].map(f=>({id:'shared-'+f,kind:'shared-architecture',floor:f,dependencies:['shared-global']}))];
+ p.push({id:'shared-exterior',kind:'shared-exterior-architecture',dependencies:['shared-global']});
  const shared=p.map(x=>x.id);
  p.push(...['ground','first','second'].map(f=>({id:'furniture-'+f+'-shared',kind:'unassigned-furniture',floor:f,dependencies:shared.slice()})));
  p.push({id:'exterior-furniture',kind:'exterior-furniture',dependencies:shared.slice()});
@@ -123,24 +124,35 @@ export async function buildSpatialPackages(root='dist'){
    invariant(byId.has(id),'Unknown package '+id);if(!groups.has(id))groups.set(id,[]);groups.get(id).push({i,bounds});if(!elementIndex[n.name])unindexed++;
   }
   for(const [id,items] of groups){
-   const fragment=subsetGLB(source,items.map(x=>x.i)),parsed=parseGLB(fragment);let bounds=null;
+   const reused=items.length===source.json.nodes.length&&items.every((x,i)=>x.i===i);
+   const fragment=reused?bytes:subsetGLB(source,items.map(x=>x.i)),parsed=parseGLB(fragment);let bounds=null;
    invariant(parsed.json.nodes.length===items.length,'Fragment node count mismatch');
    const nodes=items.map(({i,bounds:b},k)=>{invariant(!covered.has(i),'Duplicate source node');covered.add(i);
     invariant(nodeSignature(source,i)===nodeSignature(parsed,k),'Node content mismatch '+layer.name+' '+i);bounds=union(bounds,b);count++;
     return {sourceNode:i,guid:source.json.nodes[i].name,indexed:!!elementIndex[source.json.nodes[i].name]};});
-   const digest=hash(fragment),encoded=gzipSync(fragment,{level:9});invariant(gunzipSync(encoded).equals(fragment),'Gzip roundtrip failed');
-   const name=layer.name+'--'+id+'--'+digest.slice(0,16)+'.glb',rel='/ifc/house/phase18-spatial/'+name;
-   await fs.writeFile(path.join(dir,name),fragment);await fs.writeFile(path.join(dir,name+'.gz'),encoded);
-   const asset={id:layer.name+'--'+id,packageId:id,sourceLayer:layer.name,sourceLayerMeta:{name:layer.name,level:layer.level,category:layer.category,part:layer.part},sourceSha256:hash(bytes),
-    path:rel,sha256:digest,rawBytes:fragment.length,gzip:{path:rel+'.gz',sha256:hash(encoded),bytes:encoded.length},bounds,nodes};
+   const digest=hash(fragment),name=layer.name+'--'+id+'--'+digest.slice(0,16)+'.glb';
+   const rel=reused?layer.glb:'/ifc/house/phase18-spatial/'+name;
+   let gzipPath=rel+'.gz',encoded,meshopt=null;
+   if(reused&&layer.phase13Compression?.path){gzipPath=layer.phase13Compression.path;invariant(/^\/ifc\/house\/[A-Za-z0-9_.-]+\.glb\.[a-f0-9]{16}\.gz$/.test(gzipPath),'Unsafe gzip path');encoded=await fs.readFile(path.join(base,gzipPath.slice(1)));}
+   else{encoded=gzipSync(fragment,{level:9});gzipPath='/ifc/house/phase18-spatial/'+name+'.gz';await fs.writeFile(path.join(dir,name+'.gz'),encoded);}
+   invariant(gunzipSync(encoded).equals(fragment),'Gzip roundtrip failed');
+   if(reused&&layer.phase13Meshopt?.path){const m=layer.phase13Meshopt;invariant(/^\/ifc\/house\/[A-Za-z0-9_.-]+\.glb\.[a-f0-9]{16}\.meshopt\.gz$/.test(m.path),'Unsafe meshopt path');const b=await fs.readFile(path.join(base,m.path.slice(1)));invariant(b.length===m.compressedBytes&&m.sha256===digest,'Meshopt source metadata mismatch');meshopt={...m,encodedSha256:hash(b)};}
+   if(!reused)await fs.writeFile(path.join(dir,name),fragment);
+   const asset={id:layer.name+'--'+id,packageId:id,sourceLayer:layer.name,sourceLayerMeta:{name:layer.name,level:layer.level,category:layer.category,part:layer.part},sourceSha256:hash(bytes),reusedOriginal:reused,
+    path:rel,sha256:digest,rawBytes:fragment.length,gzip:{path:gzipPath,sha256:hash(encoded),bytes:encoded.length},meshopt,bounds,nodes};
    assets.push(asset);const p=byId.get(id);p.assets.push(asset.id);p.nodeCount+=nodes.length;p.rawBytes+=asset.rawBytes;p.gzipBytes+=asset.gzip.bytes;p.bounds=union(p.bounds,bounds);
   }
   invariant(count===source.json.nodes.length,'Source coverage mismatch '+layer.name);
   coverage.push({layer:layer.name,sourcePath:layer.glb,sourceSha256:hash(bytes),sourceNodes:count,unindexedNodes:unindexed,fragmentCount:groups.size});
  }
- const out={schema:'autominds.spaces.spatial-packages.v1',sourceManifestSha256:hash(sourceBytes),sourceElementIndexSha256:hash(indexBytes),
+ let furnitureCatalog=null;
+ try{const file=await fs.readFile(path.join(base,'furniture','manifest.json')),catalog=JSON.parse(file);let variants=0;
+  for(const a of catalog.assets)for(const v of Object.values(a.variants)){invariant(/^\/furniture\/[A-Za-z0-9_.-]+\.glb$/.test(v.path),'Unsafe furniture asset');const bytes=await fs.readFile(path.join(base,v.path.slice(1)));invariant(bytes.length===v.bytes&&hash(bytes)===v.sha256,'Furniture asset mismatch '+v.path);variants++;}
+  furnitureCatalog={path:'/furniture/manifest.json',sha256:hash(file),bytes:file.length,assets:catalog.assets.length,variants,placement:'runtime procedural placement; not yet assigned to rooms'};
+ }catch(e){if(e.code!=='ENOENT')throw e;}
+ const out={schema:'autominds.spaces.spatial-packages.v1',furnitureCatalog,sourceManifestSha256:hash(sourceBytes),sourceElementIndexSha256:hash(indexBytes),
   coordinateSystem:'original IFC world XYZ metres',roomBoundaries:'provisional; not certified IFC rooms',activation:'offline-generated; legacy loader remains active',geometryPolicy:'lossless node/primitive/view preservation, structural nodes never room-owned',knownExclusions:manifest.missingOrFailed,
-  packages,assets,coverage,totals:{sourceLayers:coverage.length,sourceNodes:coverage.reduce((n,x)=>n+x.sourceNodes,0),unindexedNodes:coverage.reduce((n,x)=>n+x.unindexedNodes,0),assets:assets.length,packages:packages.length,nonemptyPackages:packages.filter(x=>x.assets.length).length,rawBytes:assets.reduce((n,x)=>n+x.rawBytes,0),gzipBytes:assets.reduce((n,x)=>n+x.gzip.bytes,0)}};
+  packages,assets,coverage,totals:{sourceLayers:coverage.length,sourceNodes:coverage.reduce((n,x)=>n+x.sourceNodes,0),unindexedNodes:coverage.reduce((n,x)=>n+x.unindexedNodes,0),assets:assets.length,packages:packages.length,nonemptyPackages:packages.filter(x=>x.assets.length).length,reusedOriginalAssets:assets.filter(x=>x.reusedOriginal).length,splitAssets:assets.filter(x=>!x.reusedOriginal).length,rawBytes:assets.reduce((n,x)=>n+x.rawBytes,0),gzipBytes:assets.reduce((n,x)=>n+x.gzip.bytes,0),preferredBytes:assets.reduce((n,x)=>n+Math.min(x.rawBytes,x.gzip.bytes,x.meshopt?.compressedBytes??Infinity),0),newFragmentBytes:assets.filter(x=>!x.reusedOriginal).reduce((n,x)=>n+x.rawBytes+x.gzip.bytes,0)}};
  const json=Buffer.from(JSON.stringify(out,null,2)+'\n'),digest=hash(json);
  const filename='manifest.'+digest.slice(0,16)+'.json';await fs.writeFile(path.join(dir,filename),json);
  await fs.writeFile(path.join(dir,'index.json'),JSON.stringify({schema:out.schema,manifest:'/ifc/house/phase18-spatial/'+filename,sha256:digest,bytes:json.length},null,2)+'\n');
