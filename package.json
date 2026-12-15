@@ -53,7 +53,8 @@
     "build:textures": "node scripts/phase18-shared-textures.mjs",
     "test:phase18-textures": "node --test tests/verify-phase18-textures.mjs",
     "build:offline": "node scripts/phase18-offline-assets.mjs",
-    "test:phase18-offline": "node --test tests/verify-phase18-offline-assets.mjs"
+    "test:phase18-offline": "node --test tests/verify-phase18-offline-assets.mjs",
+    "test:phase18-streaming": "node --test tests/verify-phase18-spatial-streaming.mjs"
   },
   "dependencies": {
     "three": "^0.181.0"
