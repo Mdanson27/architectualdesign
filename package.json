@@ -58,7 +58,8 @@
     "test:phase18-lifecycle": "node --test tests/verify-phase18-resource-lifecycle.mjs",
     "test:phase18-visibility": "node --test tests/verify-phase18-visibility.mjs",
     "test:phase18-collision": "node --test tests/verify-phase18-collision.mjs",
-    "test:phase18-scheduler": "node --test tests/verify-phase18-frame-scheduler.mjs"
+    "test:phase18-scheduler": "node --test tests/verify-phase18-frame-scheduler.mjs",
+    "test:phase18-graphics-modes": "node --test tests/verify-phase18-graphics-modes.mjs"
   },
   "dependencies": {
     "three": "^0.181.0"
