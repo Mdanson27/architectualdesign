@@ -59,7 +59,9 @@
     "test:phase18-visibility": "node --test tests/verify-phase18-visibility.mjs",
     "test:phase18-collision": "node --test tests/verify-phase18-collision.mjs",
     "test:phase18-scheduler": "node --test tests/verify-phase18-frame-scheduler.mjs",
-    "test:phase18-graphics-modes": "node --test tests/verify-phase18-graphics-modes.mjs"
+    "test:phase18-graphics-modes": "node --test tests/verify-phase18-graphics-modes.mjs",
+    "capture:panoramas": "node scripts/phase18-capture-panoramas.mjs",
+    "test:phase18-panorama": "node --test tests/verify-phase18-panorama.mjs"
   },
   "dependencies": {
     "three": "^0.181.0"
