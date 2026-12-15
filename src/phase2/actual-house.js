@@ -70,6 +70,7 @@ const publicPreview = import.meta.env.VITE_PUBLIC_PREVIEW === 'true';
 const qaPage=new URLSearchParams(location.search).has('qa')&&
  (location.hostname==='localhost'||location.hostname==='127.0.0.1');
 const phase18RecoveryEnabled=qaPage&&new URLSearchParams(location.search).has('recovery');
+const phase18StartupQA=qaPage&&new URLSearchParams(location.search).has('startup');
 const phase18Recovery=phase18RecoveryEnabled?createRecoveryPolicy():null;
 const phase18LoadAbort=new AbortController();
 const phase18Requests=phase18RecoveryEnabled?createReliableRequests({onStatus:s=>{if($('progressLabel'))$('progressLabel').textContent='Connection interrupted · retry '+s.attempt+' of 3';}}):null;
@@ -507,10 +508,11 @@ async function addSourceLayer(layer,gltf){
  group.updateMatrixWorld(true);
  state.layers.set(layer.name,{group,meta:layer});
  let count=0;
- group.traverse(o=>{
-  if(!o.isMesh)return;
+ const work=[];group.traverse(o=>{if(o.isMesh)work.push(o);});
+ for(const o of work){
   annotateMesh(o,layer);count++;
- });
+  if(phase18StartupQA&&!state.initialReady){o.visible=visibleSourceRecord(state.meshes.at(-1));if(count%8===0)await new Promise(resolve=>setTimeout(resolve,0));}
+ }
  group.visible=layerIsVisible(layer);
  state.loadedLayers++;
  return count;
@@ -998,8 +1000,8 @@ async function syncSourceLayers(initialManifest){
    let numerator=state.layers.size,denominator=state.totalLayers;
    progress((numerator/Math.max(1,denominator))*100,
       numerator+'/'+denominator+' source layers loaded · '+layer.category+' · '+elements+' objects');
-   refreshVisibility();
-   if(state.loadedLayers%5===0)await new Promise(resolve=>setTimeout(resolve,0));
+   if(!phase18StartupQA||state.initialReady)refreshVisibility();
+   if(phase18StartupQA||state.loadedLayers%5===0)await new Promise(resolve=>setTimeout(resolve,0));
   },onError:(layer,err)=>{
    console.warn('[AutoMinds Source] Layer failed',layer.name,err);
    if(phase18Diag?.active)phase18Diag.warn('Layer '+layer.name+': '+String(err));
@@ -1007,6 +1009,7 @@ async function syncSourceLayers(initialManifest){
   }
  });
  if(phase18RecoveryEnabled&&state.layers.size!==state.totalLayers){phase18Recovery.failed('incomplete-source-layers');throw Error('House loading incomplete: '+state.layers.size+'/'+state.totalLayers+' layers. Reload to retry missing source geometry.');}
+ if(phase18StartupQA){refreshVisibility();progress(100,'Preparing source-backed interiors and navigation');await new Promise(resolve=>setTimeout(resolve,0));}
  if(phase18Diag?.active)phase18Diag.mark('enhancements-start');
  setupEnhancements();
  if(phase18Diag?.active)phase18Diag.mark('enhancements-complete');
@@ -1015,6 +1018,7 @@ async function syncSourceLayers(initialManifest){
  phase10Indexes.clear();
  phase18Collision?.clear();
  if(phase18CollisionEnabled)phase18Collision=createCollisionRaycaster({sourceMeshes:state.meshes.map(r=>r.mesh)});
+ if(phase18StartupQA){progress(100,'Preparing rendering batches');await new Promise(resolve=>setTimeout(resolve,0));}
  if(phase18Diag?.active)phase18Diag.mark('batching-start');
  phase10Renderer=createPhase10Renderer({scene,sourceRecords:state.meshes,residency:createPhase11Residency({now:()=>performance.now()+(qaPage?phase11QAClockOffset:0)}),
   roots:[sourceRoot,state.siteContext?.root,state.stage4LivingDining?.root,state.phase15?.root,
