@@ -60,3 +60,17 @@ export function createGraphicsModes({storage=null,device=()=>({}),autoLevel=()=>
   pixelRatio:(dpr,w,h,gpu)=>modePixelRatio(effective,dpr,w,h,gpu,autoLevel()),
   startupTexture:(resolution,gpu)=>modeStartupTexture(effective,resolution,gpu)};
 }
+
+export function installGraphicsModeControls({host,controller,doc=document,onSelect=()=>{}}){
+ const section=doc.createElement('section');section.className='phase18-graphics-panel';
+ const label=doc.createElement('label');label.htmlFor='phase18GraphicsMode';label.textContent='Graphics & Performance';
+ const select=doc.createElement('select');select.id='phase18GraphicsMode';select.setAttribute('aria-describedby','phase18GraphicsDescription');
+ for(const m of VIEW_MODES){const o=doc.createElement('option');o.value=m.id;o.textContent=m.label+(m.id==='360-lite'?' (coming soon)':'');o.disabled=m.id==='360-lite';select.append(o);}
+ const description=doc.createElement('p');description.id='phase18GraphicsDescription';
+ const warning=doc.createElement('p');warning.setAttribute('role','status');warning.setAttribute('aria-live','polite');warning.className='phase18-graphics-warning';
+ const reset=doc.createElement('button');reset.type='button';reset.textContent='Reset to Automatic';
+ function update(){const s=controller.status(),m=byId.get(s.effective);select.value=s.effective;select.disabled=s.deviceUnsupported;reset.disabled=s.deviceUnsupported||s.preference==='automatic'&&s.effective==='automatic';description.textContent=m.description+' '+s.targetFps+' FPS target. Geometry remains full-detail in this QA build.';warning.textContent=[s.deviceWarning,s.notice].filter(Boolean).join(' ');warning.hidden=!warning.textContent;}
+ select.addEventListener('change',()=>{controller.select(select.value);update();onSelect();});
+ reset.addEventListener('click',()=>{controller.reset();update();onSelect();});
+ section.append(label,select,description,warning,reset);host.append(section);update();return {update};
+}
