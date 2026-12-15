@@ -28,7 +28,7 @@ try{
  for(const name of STUDIO_TEXTURE_NAMES)for(const resolution of [512,256,128]){
   const key=name+':'+resolution;
   if(!pngs[key])throw Error('Missing source texture '+name);
-  const input=path.join(temp,name+'.png'),output=path.join(temp,name+'.ktx2');
+  const input=path.join(temp,name+'-'+resolution+'.png'),output=path.join(temp,name+'-'+resolution+'.ktx2');
   await fs.writeFile(input,Buffer.from(pngs[key],'base64'));
   execFileSync(ktx,['create','--format','R8G8B8A8_SRGB','--assign-tf','srgb','--assign-primaries','bt709','--generate-mipmap','--encode','uastc','--uastc-quality','3','--zstd','18',input,output],{stdio:'inherit',timeout:120000});
   execFileSync(ktx,['validate',output],{stdio:'inherit'});
