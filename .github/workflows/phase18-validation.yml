@@ -1,0 +1,37 @@
+name: Phase 18 development validation (no deployment)
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/phase18-ultra-lightweight-rendering]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Check original IFC and architecture files
+        run: |
+          git diff --exit-code f344142bbf20b0280728958e481552c409c7a447 HEAD -- public/ifc architecture ':!architecture/phase18-release-gate.json'
+      - name: Build development release
+        env:
+          GITHUB_PAGES: 'true'
+          VITE_PUBLIC_PREVIEW: 'true'
+        run: npm run build
+      - name: Run legacy and Phase 18 verification
+        env:
+          SPATIAL_DIST: dist
+        run: node --test --test-concurrency=1 tests/verify-*.mjs
+      - name: Report authorization gate without publishing
+        if: always()
+        run: node scripts/phase18-release-gate.mjs
