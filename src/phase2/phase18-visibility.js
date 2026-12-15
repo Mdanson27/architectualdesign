@@ -25,7 +25,7 @@ export function occludesProjectedBounds(t,b){
 }
 // Single-triangle coverage is deliberately conservative; no bounding-box wall
 // occluders or approximate room masks. Real gaps and shader-cut walls fail open.
-export function createVisibilityPass({occluders=[],candidates=[],maxTriangles=256,maxCandidates=600,gridSize=8}={}){
+export function createVisibilityPass({occluders=[],candidates=[],maxTriangles=256,maxCandidates=600,gridSize=8,maxWorkMs=5,now=()=>performance.now()}={}){
  const occluderSet=new Set(occluders),cache=new WeakMap(),boxCache=new WeakMap(),frustum=new THREE.Frustum(),viewProjection=new THREE.Matrix4();
  const v=new THREE.Vector3(),ndc=new THREE.Vector3(),worldBox=new THREE.Box3();
  const stats={frames:0,eligibleOccluders:0,projectedOccluders:0,tested:0,frustumHidden:0,occluded:0,trianglesOmitted:0,bypassed:false};
@@ -56,16 +56,20 @@ export function createVisibilityPass({occluders=[],candidates=[],maxTriangles=25
   return {minX,minY,maxX,maxY,nearDepth};
  }
  function run({scene,camera,renderer,render,enabled=true,roomContext=null}){
-  Object.assign(stats,{eligibleOccluders:0,projectedOccluders:0,tested:0,frustumHidden:0,occluded:0,trianglesOmitted:0,bypassed:false,roomContext});
+  Object.assign(stats,{eligibleOccluders:0,projectedOccluders:0,tested:0,frustumHidden:0,occluded:0,trianglesOmitted:0,bypassed:false,roomContext,budgetReached:false,workMs:0});
   if(!enabled||!camera?.isPerspectiveCamera&&!camera?.isOrthographicCamera||renderer?.shadowMap?.enabled||renderer?.clippingPlanes?.length||renderer?.xr?.isPresenting||scene.overrideMaterial){stats.bypassed=true;return render();}
-  stats.frames++;scene.updateMatrixWorld(true);camera.updateWorldMatrix(true,false);
+  stats.frames++;const started=now(),projectionDeadline=started+maxWorkMs*.55,deadline=started+maxWorkMs;
+  const expired=limit=>{if(now()<limit)return false;stats.budgetReached=true;return true;};
+  scene.updateMatrixWorld();camera.updateWorldMatrix(true,false);
   viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(viewProjection,camera.coordinateSystem);
   const projected=[];
   for(const o of occluders){
+   if(expired(projectionDeadline))break;
    if(!visible(o)||!safeMesh(o)||!camera.layers.test(o.layers))continue;
    worldBox.copy(localBox(o.geometry)).applyMatrix4(o.matrixWorld);if(!frustum.intersectsBox(worldBox))continue;stats.eligibleOccluders++;
    for(const t of triangles(o.geometry)){
+    if(expired(projectionDeadline))break;
     const a=point(t.a.clone().applyMatrix4(o.matrixWorld),camera),b=point(t.b.clone().applyMatrix4(o.matrixWorld),camera),c=point(t.c.clone().applyMatrix4(o.matrixWorld),camera);if(!a||!b||!c)continue;
     const area=cross(a,b,c);if(Math.abs(area)<.002||o.material.side===THREE.FrontSide&&area<=0||o.material.side===THREE.BackSide&&area>=0)continue;
     const minX=Math.min(a.x,b.x,c.x),maxX=Math.max(a.x,b.x,c.x),minY=Math.min(a.y,b.y,c.y),maxY=Math.max(a.y,b.y,c.y);
@@ -79,7 +83,7 @@ export function createVisibilityPass({occluders=[],candidates=[],maxTriangles=25
   const hidden=[];
   try{
    for(const o of candidates){
-    if(stats.tested>=maxCandidates)break;
+    if(stats.tested>=maxCandidates||expired(deadline))break;
     if(!visible(o)||!safeMesh(o)||!camera.layers.test(o.layers)||!o.frustumCulled||occluderSet.has(o))continue;stats.tested++;
     worldBox.copy(localBox(o.geometry)).applyMatrix4(o.matrixWorld);
     let hide=!frustum.intersectsBox(worldBox);
@@ -87,8 +91,8 @@ export function createVisibilityPass({occluders=[],candidates=[],maxTriangles=25
     else{const b=projectedBounds(worldBox,camera);if(b&&tiles[cell((b.minY+b.maxY)*.5)*gridSize+cell((b.minX+b.maxX)*.5)].some(t=>occludesProjectedBounds(t,b))){hide=true;stats.occluded++;}}
     if(hide){hidden.push(o);o.visible=false;stats.trianglesOmitted+=triCount(o.geometry);}
    }
-   return render();
+   stats.workMs=now()-started;return render();
   }finally{for(const o of hidden)o.visible=true;}
  }
- return {run,status:()=>({...stats,method:'conservative exact projected triangle coverage; no room/floor-only hiding',actualDrawSavings:null})};
+ return {run,status:()=>({...stats,method:'conservative exact projected triangle coverage; no room/floor-only hiding',maxWorkMs,actualDrawSavings:null})};
 }
