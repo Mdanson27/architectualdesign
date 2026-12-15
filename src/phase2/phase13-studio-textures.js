@@ -1,7 +1,9 @@
 export const STUDIO_TEXTURE_NAMES=Object.freeze(['plaster','marble','wood','ash','caramel','stone']);
-export function drawStudioTexture(type){
- const c=document.createElement('canvas');c.width=c.height=512;
- const p=c.getContext('2d');p.clearRect(0,0,512,512);
+export function drawStudioTexture(type,resolution=512){
+ // Preserve authored coordinates/repeat pattern; allocate only the requested canvas.
+ if(![128,256,512].includes(resolution))throw Error('Unsupported studio texture resolution');
+ const c=document.createElement('canvas');c.width=c.height=resolution;
+ const p=c.getContext('2d');p.scale(resolution/512,resolution/512);p.clearRect(0,0,512,512);
  if(type==='marble'){
   p.fillStyle='#e9e3db';p.fillRect(0,0,512,512);
   for(let i=0;i<29;i++){
