@@ -41,6 +41,9 @@ export function createSpatialStreamer({manifest,load,attach=()=>{},release=()=>{
  const index=validateSpatialManifest(manifest),config={...STREAM_POLICY,...policy};
  const resident=new Map(),inflight=new Map(),failed=new Map();
  let plan=null,wanted=new Set(),closed=false,generation=0,paused=false;
+ const drainWaiters=new Set();
+ function notifyDrain(){if(!inflight.size){for(const resolve of drainWaiters)resolve();drainWaiters.clear();}}
+ function drain(){return inflight.size?new Promise(resolve=>drainWaiters.add(resolve)):Promise.resolve();}
  const stats={loads:0,cancellations:0,evictions:0,peakInFlight:0,peakReservedSourceBytes:0};
  const width=Math.max(1,Math.min(2,Math.floor(config.maxConcurrent)||1));
  const sum=map=>[...map.keys()].reduce((n,id)=>n+index.assets.get(id).rawBytes,0);
@@ -57,7 +60,7 @@ export function createSpatialStreamer({manifest,load,attach=()=>{},release=()=>{
    Promise.resolve().then(()=>load(asset,controller.signal)).then(value=>{
     if(closed||controller.signal.aborted||!wanted.has(id)){release(value,asset);return;}
     try{attach(value,asset);resident.set(id,value);stats.loads++;}catch(e){release(value,asset);throw e;}
-   }).catch(e=>{if(!controller.signal.aborted&&wanted.has(id)&&!closed)failed.set(id,String(e?.message??e));}).finally(()=>{inflight.delete(id);emit();pump();});
+   }).catch(e=>{if(!controller.signal.aborted&&wanted.has(id)&&!closed)failed.set(id,String(e?.message??e));}).finally(()=>{inflight.delete(id);emit();pump();notifyDrain();});
   }
   emit();
  }
@@ -69,6 +72,6 @@ export function createSpatialStreamer({manifest,load,attach=()=>{},release=()=>{
  }
  function setPaused(value){paused=!!value;if(paused){for(const job of inflight.values())if(!job.controller.signal.aborted){job.controller.abort();stats.cancellations++;}}else pump();emit();}
  function retry(){failed.clear();pump();}
- function close(){if(closed)return;closed=true;wanted.clear();for(const job of inflight.values())if(!job.controller.signal.aborted){job.controller.abort();stats.cancellations++;}for(const id of [...resident.keys()])drop(id);emit();}
- return {setRoom,setPaused,retry,close,status};
+ function close(){if(closed)return drain();closed=true;wanted.clear();for(const job of inflight.values())if(!job.controller.signal.aborted){job.controller.abort();stats.cancellations++;}for(const id of [...resident.keys()])drop(id);emit();return drain();}
+ return {setRoom,setPaused,retry,close,drain,status};
 }
