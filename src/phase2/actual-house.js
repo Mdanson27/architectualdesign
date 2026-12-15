@@ -2176,8 +2176,9 @@ function animate(scheduled){
  // This never affects public rendering or the preceding live adaptation tests.
  if(qaPage&&phase12ReferenceCapture)return false;
  const diagStart=phase18Diag?.active?performance.now():null;
- const draw=()=>{if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:true});else renderer.render(scene,camera);};
- if(phase18Visibility&&state.mode==='walk'&&state.walkZone==='house'&&!state.sectionEnabled){
+ const cinematic=phase18Modes?.status().effective==='cinematic';
+ const draw=()=>{if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:!cinematic});else renderer.render(scene,camera);};
+ if(!cinematic&&phase18Visibility&&state.mode==='walk'&&state.walkZone==='house'&&!state.sectionEnabled){
   const floor=state.footY>=2.5?'first':'ground';
   phase18Visibility.run({scene,camera,renderer,render:draw,roomContext:roomVisibilityContext({x:camera.position.x+state.origin.x,z:camera.position.z+state.origin.z,floor})});
  }else draw();
