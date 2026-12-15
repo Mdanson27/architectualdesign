@@ -50,6 +50,7 @@ import {createPhase10Renderer,createPhase10SpatialIndex} from './phase10-render-
 import {createVisibilityPass,roomVisibilityContext} from './phase18-visibility.js';
 import {createCollisionRaycaster} from './phase18-collision.js';
 import {createFrameScheduler} from './phase18-frame-scheduler.js';
+import {createGraphicsModes,installGraphicsModeControls} from './phase18-graphics-modes.js';
 import {createPhase11Residency,loadLayersInOrder,loadingConcurrency} from './phase11-residency.js';
 import {createPlanCirculationCorrections} from './plan-circulation.js';
 import {implementOpenPlanMaidAccess,createMainEntranceWallFinish} from './open-plan-access.js';
@@ -86,6 +87,8 @@ const refs = [
 let phase18Hints=readDeviceHints(window),phase18Gpu=null;
 let phase18Device=classifyDevice(phase18Hints),phase18ContextLost=false,phase18ContextLosses=0;
 let phase12ReferenceCapture=false;
+const phase18ModesEnabled=qaPage&&new URLSearchParams(location.search).has('graphics');
+let phase18ModesUI=null,lastModeSample=null,lastModeLevel=null;
 phase18Diag?.mark('renderer-create-start',{device:phase18Device});
 let renderer;
 try{
@@ -104,12 +107,15 @@ try{
 phase18Gpu=readGraphicsCapabilities(renderer.getContext());
 phase18Device=classifyDevice(phase18Hints,phase18Gpu);
 const phase12Graphics=createAdaptiveGraphics({initialLevel:phase18Device.initialLevel});
-function phase18PixelRatio(dpr,w,h){return limitDevicePixelRatio(phase12Graphics.pixelRatio(dpr,w,h),w,h,phase18Gpu);}
-function phase18DeviceStatus(){return {hints:phase18Hints,gpu:phase18Gpu,classification:phase18Device,contextLost:phase18ContextLost,contextLosses:phase18ContextLosses,graphics:phase12Graphics.status()};}
-renderer.domElement.addEventListener('webglcontextlost',()=>{phase18ContextLost=true;phase18ContextLosses++;phase12Graphics.resetConservative();phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);});
-renderer.domElement.addEventListener('webglcontextrestored',()=>{phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);phase18ContextLost=false;phase12Graphics.resetConservative();});
+let graphicsStorage=null;try{graphicsStorage=window.localStorage;}catch{}
+const phase18Modes=phase18ModesEnabled?createGraphicsModes({storage:graphicsStorage,device:()=>phase18Device,autoLevel:()=>phase12Graphics.status().level,onChange:()=>{phase18ModesUI?.update();wakeScheduledFrame();}}):null;
+function resetModeTiming(){lastModeSample=null;phase18Modes?.suspend();}
+function phase18PixelRatio(dpr,w,h){return phase18Modes?phase18Modes.pixelRatio(dpr,w,h,phase18Gpu):limitDevicePixelRatio(phase12Graphics.pixelRatio(dpr,w,h),w,h,phase18Gpu);}
+function phase18DeviceStatus(){return {hints:phase18Hints,gpu:phase18Gpu,classification:phase18Device,contextLost:phase18ContextLost,contextLosses:phase18ContextLosses,graphics:phase12Graphics.status(),viewMode:phase18Modes?.status()??null};}
+renderer.domElement.addEventListener('webglcontextlost',()=>{phase18ContextLost=true;phase18ContextLosses++;resetModeTiming();phase12Graphics.resetConservative();phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);phase18ContextLost=false;phase12Graphics.resetConservative();phase18Modes?.recover('webgl-context-restored');phase18ModesUI?.update();});
 const phase18Connection=navigator.connection??navigator.mozConnection??navigator.webkitConnection;
-phase18Connection?.addEventListener?.('change',()=>{const wasWeak=phase18Device.weakNetwork;phase18Hints=readDeviceHints(window);phase18Device=classifyDevice(phase18Hints,phase18Gpu);if(!wasWeak&&phase18Device.weakNetwork)phase12Graphics.resetConservative();});
+phase18Connection?.addEventListener?.('change',()=>{const wasWeak=phase18Device.weakNetwork;phase18Hints=readDeviceHints(window);phase18Device=classifyDevice(phase18Hints,phase18Gpu);if(!wasWeak&&phase18Device.weakNetwork)phase12Graphics.resetConservative();phase18ModesUI?.update();});
 phase18Diag?.bindCanvas(renderer.domElement);
 phase18Diag?.mark('renderer-created',{device:phase18DeviceStatus()});
 renderer.setPixelRatio(phase18PixelRatio(window.devicePixelRatio||1,window.innerWidth,window.innerHeight));
@@ -165,7 +171,7 @@ const state={
 };
 let toastTimer=null,lastMapUpdate=0,lastHudUpdate=0;
 let phase10Renderer=null,phase18Visibility=null,phase18Collision=null,phase18Scheduler=null;
-const phase18SchedulingEnabled=qaPage&&new URLSearchParams(location.search).has('scheduling');
+const phase18SchedulingEnabled=phase18ModesEnabled||qaPage&&new URLSearchParams(location.search).has('scheduling');
 function wakeScheduledFrame(){phase18Scheduler?.invalidate();}
 function syncScheduledPause(){phase18Scheduler?.setPaused(document.hidden||phase18ContextLost||!state.initialReady);}
 const phase18CollisionEnabled=qaPage&&new URLSearchParams(location.search).has('collision');
@@ -195,7 +201,8 @@ function fatal(message){
  $('intro').classList.add('hidden');
  $('error').classList.remove('hidden');
 }
-const phase18TextureResolution=chooseStudioTextureResolution({device:phase18Device,hints:phase18Hints,gpu:phase18Gpu,qaPage});
+const defaultStudioResolution=chooseStudioTextureResolution({device:phase18Device,hints:phase18Hints,gpu:phase18Gpu,qaPage:qaPage&&!phase18ModesEnabled});
+const phase18TextureResolution=phase18Modes?.startupTexture(defaultStudioResolution,phase18Gpu)??defaultStudioResolution;
 function texture(type){
  const c=drawStudioTexture(type,phase18TextureResolution);
  const t=new THREE.CanvasTexture(c);
@@ -2137,7 +2144,12 @@ function animate(scheduled){
  if(document.hidden||phase18ContextLost){phase12Graphics.suspend();if(phase18Diag?.active)phase18Diag.suspend();return;}
  if(!state.initialReady){phase12Graphics.suspend();return;} // No unnecessary GPU uploads under the loading overlay.
  if(!(qaPage&&phase12ReferenceCapture)){
-  if(!scheduledFrame||scheduledFrame.measure)phase12Graphics.tick(performance.now());else phase12Graphics.suspend();
+  if(!phase18Modes||phase18Modes.status().automatic){
+   if(!scheduledFrame||scheduledFrame.measure)phase12Graphics.tick(performance.now());else phase12Graphics.suspend();
+  }else{
+   phase12Graphics.suspend();const t=performance.now();if(lastModeSample!==null)phase18Modes.sample(t-lastModeSample);lastModeSample=t;
+  }
+  if(phase18Modes){const level=phase18Modes.status().level;if(level!==lastModeLevel){lastModeLevel=level;phase18ModesUI?.update();}}
  }
  syncViewport(); // Reconcile even if the browser coalesces/delays resize events.
  const doorsMoving=state.doorSystem?.doors.some(d=>!d.removedFromPlan&&d.current!==d.target)??false;
@@ -2494,6 +2506,8 @@ if(isLocalQA){
   phase18VisibilityStatus:()=>phase18Visibility?.status()??null,
   phase18CollisionStatus:()=>phase18Collision?.status()??null,
   phase18FrameSchedulerStatus:()=>phase18Scheduler?.status()??null,
+  phase18GraphicsModeStatus:()=>phase18Modes?.status()??null,
+  phase18SelectGraphicsMode:id=>{const result=phase18Modes?.select(id)??{ok:false};if(result.ok)applyGraphicsSelection();return result;},
   phase18InvalidateFrame:wakeScheduledFrame,
   phase13Status:()=>({loader:phase13Assets.status(),manifest:state.sourceManifest?.phase13??null,textures:phase13Textures,sourceLayers:state.layers.size}),
   stage9PerformanceStatus:()=>{
@@ -2772,9 +2786,11 @@ if(isLocalQA){
   }
  };
 }
-document.addEventListener('visibilitychange',()=>{phase12Graphics.suspend();if(phase18Diag?.active)phase18Diag.suspend();syncScheduledPause();});
+function applyGraphicsSelection(){phase12Graphics.suspend();resetModeTiming();if(phase18Modes?.status().automatic)phase12Graphics.resetConservative();if(!phase18ContextLost)syncViewport();phase18ModesUI?.update();wakeScheduledFrame();}
+if(phase18Modes)phase18ModesUI=installGraphicsModeControls({host:$('exploreSidebar'),controller:phase18Modes,onSelect:applyGraphicsSelection});
+document.addEventListener('visibilitychange',()=>{phase12Graphics.suspend();resetModeTiming();if(phase18Diag?.active)phase18Diag.suspend();syncScheduledPause();});
 if(phase18SchedulingEnabled){
- phase18Scheduler=createFrameScheduler({frame:animate,profile:()=>phase12Graphics.status().level,onIdle:()=>{phase12Graphics.suspend();phase18Diag?.suspend();}});
+ phase18Scheduler=createFrameScheduler({frame:animate,profile:()=>phase18Modes?.status().level??phase12Graphics.status().level,allowProbe:()=>phase18Modes?.status().automatic??true,onIdle:()=>{phase12Graphics.suspend();resetModeTiming();phase18Diag?.suspend();}});
  for(const type of ['keydown','keyup','pointerdown','pointerup','pointercancel','click','input','change','wheel'])document.addEventListener(type,wakeScheduledFrame,{capture:true,passive:true});
  renderer.domElement.addEventListener('pointermove',wakeScheduledFrame,{passive:true});touchJoystick.addEventListener('pointermove',wakeScheduledFrame,{passive:true});
  orbit.addEventListener('change',wakeScheduledFrame);fps.addEventListener('change',wakeScheduledFrame);fps.addEventListener('lock',wakeScheduledFrame);fps.addEventListener('unlock',wakeScheduledFrame);
