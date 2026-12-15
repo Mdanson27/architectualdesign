@@ -26,23 +26,24 @@ export async function fetchSpatialManifest({assetURL,fetcher=globalThis.fetch,si
 }
 export function createSpatialAssetLoader({loader,assetURL,fetcher=globalThis.fetch}){
  const stats={meshopt:0,gzip:0,raw:0,fallbacks:0,verifiedBytes:0};
- async function load(asset,signal){
+ async function load(asset,signal,onTemporary=()=>{}){
   check(safe(asset.path)&&Number.isSafeInteger(asset.rawBytes)&&asset.rawBytes>0&&asset.rawBytes<=MAX,'Invalid asset path or size');
   let decoded=null,encoding=null;
   const m=asset.meshopt,g=asset.gzip;
   if(m&&safe(m.path)&&m.encoding==='meshopt-gzip-v1'&&meshoptSupported()&&typeof DecompressionStream==='function'&&m.packetBytes>0&&m.packetBytes<=MAX&&m.compressedBytes>0&&m.compressedBytes<=MAX){
-   try{const raw=await fetchBytes(fetcher,assetURL(m.path),Math.max(m.packetBytes,m.compressedBytes),signal);if(raw[0]===0x1f&&raw[1]===0x8b)check(raw.length===m.compressedBytes&&await digest(raw)===m.encodedSha256,'Meshopt encoded hash mismatch');
-    const bytes=await unzip(raw,m.packetBytes,signal);decoded=await decodeMeshoptPacket(bytes,asset.rawBytes);abort(signal);check(await digest(decoded)===asset.sha256,'Meshopt source hash mismatch');encoding='meshopt';
+   try{const raw=await fetchBytes(fetcher,assetURL(m.path),Math.max(m.packetBytes,m.compressedBytes),signal);onTemporary(raw.byteLength);if(raw[0]===0x1f&&raw[1]===0x8b)check(raw.length===m.compressedBytes&&await digest(raw)===m.encodedSha256,'Meshopt encoded hash mismatch');
+    const bytes=await unzip(raw,m.packetBytes,signal);onTemporary(raw.byteLength+bytes.byteLength);decoded=await decodeMeshoptPacket(bytes,asset.rawBytes);onTemporary(raw.byteLength+bytes.byteLength+decoded.byteLength);abort(signal);check(await digest(decoded)===asset.sha256,'Meshopt source hash mismatch');encoding='meshopt';
    }catch(e){abort(signal);decoded=null;stats.fallbacks++;}
   }
   if(!decoded&&g&&safe(g.path)&&g.bytes>0&&g.bytes<=MAX&&typeof DecompressionStream==='function'){
    try{const raw=await fetchBytes(fetcher,assetURL(g.path),Math.max(g.bytes,asset.rawBytes),signal);if(raw[0]===0x1f&&raw[1]===0x8b)check(raw.length===g.bytes&&await digest(raw)===g.sha256,'Gzip encoded hash mismatch');
-    decoded=await unzip(raw,asset.rawBytes,signal);check(await digest(decoded)===asset.sha256,'Gzip source hash mismatch');encoding='gzip';
+    decoded=await unzip(raw,asset.rawBytes,signal);onTemporary(raw.byteLength+decoded.byteLength);check(await digest(decoded)===asset.sha256,'Gzip source hash mismatch');encoding='gzip';
    }catch(e){abort(signal);decoded=null;stats.fallbacks++;}
   }
-  if(!decoded){decoded=await fetchBytes(fetcher,assetURL(asset.path),asset.rawBytes,signal);check(decoded.length===asset.rawBytes&&await digest(decoded)===asset.sha256,'Raw GLB integrity mismatch');encoding='raw';}
-  abort(signal);check(decoded.length>=20&&new DataView(decoded.buffer,decoded.byteOffset,decoded.byteLength).getUint32(0,true)===0x46546c67,'Invalid GLB');
-  const url=assetURL(asset.path),gltf=await loader.parseAsync(decoded.buffer.slice(decoded.byteOffset,decoded.byteOffset+decoded.byteLength),url.slice(0,url.lastIndexOf('/')+1));
+  if(!decoded){onTemporary(0);decoded=await fetchBytes(fetcher,assetURL(asset.path),asset.rawBytes,signal);check(decoded.length===asset.rawBytes&&await digest(decoded)===asset.sha256,'Raw GLB integrity mismatch');encoding='raw';}
+  onTemporary(decoded.byteLength);abort(signal);check(decoded.length>=20&&new DataView(decoded.buffer,decoded.byteOffset,decoded.byteLength).getUint32(0,true)===0x46546c67,'Invalid GLB');
+  const url=assetURL(asset.path),parseBuffer=decoded.byteOffset===0&&decoded.byteLength===decoded.buffer.byteLength?decoded.buffer:decoded.buffer.slice(decoded.byteOffset,decoded.byteOffset+decoded.byteLength);
+  onTemporary(decoded.byteLength+(parseBuffer===decoded.buffer?0:parseBuffer.byteLength));const gltf=await loader.parseAsync(parseBuffer,url.slice(0,url.lastIndexOf('/')+1));
   stats[encoding]++;stats.verifiedBytes+=asset.rawBytes;return gltf; // caller disposes late completions
  }
  return {load,status:()=>({...stats})};
