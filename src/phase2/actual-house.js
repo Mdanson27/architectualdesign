@@ -990,6 +990,7 @@ async function syncSourceLayers(initialManifest){
    return phase13Assets.load(layer,phase18RecoveryEnabled?phase18LoadAbort.signal:undefined).then(value=>{phase18Diag.finishLayer(layer.name,true);return value;},err=>{phase18Diag.finishLayer(layer.name,false);throw err;});
   },
   attach:async(layer,gltf)=>{
+   if(phase18RecoveryEnabled&&phase18LoadAbort.signal.aborted){const geometries=new Set(),materials=new Set();gltf.scene?.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)materials.add(m);});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();throw new DOMException('Aborted','AbortError');}
    const elements=await addSourceLayer(layer,gltf);
    if(phase18Diag?.active)phase18Diag.mark('layer-attached',{id:layer.name,elements});
    // Hold introduction until all structural and furnishing files have loaded.
@@ -1093,7 +1094,7 @@ async function begin(){
   // manifest every 35 seconds in normal production visitor sessions.
   if(!publicPreview||qaPage)
    setInterval(()=>syncNewLayers().catch(err=>console.warn('Layer manifest poll failed',err)),35000);
- }catch(e){if(phase18Diag?.active){phase18Diag.warn(e?.message||e);phase18Diag.mark('initialization-failed');}fatal(e?.message||e)}
+ }catch(e){if(phase18Recovery){phase18Recovery.failed('initialization-failed');phase18Requests.cancelAll();}if(phase18Diag?.active){phase18Diag.warn(e?.message||e);phase18Diag.mark('initialization-failed');}fatal(e?.message||e)}
 }
 begin();
 
