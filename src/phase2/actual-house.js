@@ -106,7 +106,7 @@ try{
  renderer=new THREE.WebGLRenderer({
   ...phase18Device.rendererOptions,
   // Retain deterministic legacy reference captures in localhost QA only.
-  ...(qaPage?{antialias:true,powerPreference:'high-performance'}:{}),
+  ...(qaPage?{antialias:!new URLSearchParams(location.search).has('panoramaCapture'),powerPreference:'high-performance'}:{}),
   preserveDrawingBuffer:qaPage,alpha:false
  });
 }catch(e){
@@ -2537,6 +2537,8 @@ if(isLocalQA){
    finally{scene.overrideMaterial=originalOverride;for(const [budget,enabled] of reflections)budget.enabled=enabled;simple?.dispose();}
   },
   phase18PanoramaCapture:(id,night=false,size=256)=>captureLitePanorama(id,night,size),
+  phase1822Prepare:(id,night=false,size=256)=>preparePanorama1822(id,night,size),
+  phase1822Face:(i)=>renderPanorama1822Face(i),
   phase18SelectGraphicsMode:id=>{const result=phase18Modes?.select(id)??{ok:false};if(result.ok)applyGraphicsSelection();return result;},
   phase18InvalidateFrame:wakeScheduledFrame,
   phase13Status:()=>({loader:phase13Assets.status(),manifest:state.sourceManifest?.phase13??null,textures:phase13Textures,sourceLayers:state.layers.size}),
@@ -2818,6 +2820,46 @@ if(isLocalQA){
 }
 // Local capture session only. Each face is rendered from a source-backed
 // standing point using the integrated scene, not a synthetic substitute.
+let phase1822Capture=null;
+function preparePanorama1822(id,night,size){
+ if(!phase1820Probe||!new URLSearchParams(location.search).has('panoramaCapture')||!state.initialReady||state.layers.size!==state.totalLayers||!Number.isInteger(size)||size<128||size>MAX_IMAGE_EDGE)return {error:'Capture unavailable or incomplete source'};
+ const room=STAGE1_PLAN_SKETCHES[id];if(!room&&id!=='SITE')return {error:'No mapped camera anchor'};
+ phase12ReferenceCapture=true;phase12Graphics.suspend();if(state.mode==='walk')exitWalk();
+ state.floor='all';state.sectionEnabled=false;state.showSurroundings=true;state.showFurniture=true;refreshVisibility();
+ let spawn;
+ if(id==='SITE')spawn=state.siteWalk?.outdoorSpawn();
+ else{const b=polygonBounds(room.vertices),y=room.floor==='first'?3.3:0;
+  spawn=findSpawn(y,(b.minX+b.maxX)/2-state.origin.x,(b.minZ+b.maxZ)/2-state.origin.z,{outline:room.vertices});
+  if(spawn&&!insidePolygon([spawn.x+state.origin.x,spawn.z+state.origin.z],room.vertices))spawn=null;
+  if(spawn&&Math.abs(spawn.y-y)>.55)spawn=null;
+ }
+ if(!spawn)return {error:'No source-backed safe floor anchor'};
+ if(state.night!==Boolean(night))toggleLighting();
+ const eye=spawn.clone().add(new THREE.Vector3(0,eyeHeight,0));
+ camera.position.copy(eye);state.decor?.focus(eye);
+ phase1822Capture={id,night:!!night,size,eye};
+ return {id,light:night?'night':'day',eye:[eye.x+state.origin.x,eye.y,eye.z+state.origin.z],floorVerified:true,width:size,height:size,renderPolicy:'model-materials-limited-local-lights-no-live-reflection',review:'pending'};
+}
+function renderPanorama1822Face(i){
+ if(!phase1820Probe||!phase1822Capture||!Number.isInteger(i)||i<0||i>=6)return {error:'No prepared capture'};
+ const {eye,size}=phase1822Capture,c=new THREE.PerspectiveCamera(90,1,.07,700),directions=[[0,0,-1],[1,0,0],[0,0,1],[-1,0,0],[0,1,0],[0,-1,0]];
+ c.position.copy(eye);if(i===4)c.up.set(0,0,1);if(i===5)c.up.set(0,0,-1);c.lookAt(eye.clone().add(new THREE.Vector3(...directions[i])));c.updateMatrixWorld(true);
+ const lights=[],reflections=[],changed=[];scene.updateMatrixWorld(true);
+ scene.traverseVisible(o=>{if(o.userData.reflectionBudget)reflections.push([o.userData.reflectionBudget,o.userData.reflectionBudget.enabled]);if(o.isLight&&!o.isAmbientLight&&!o.isHemisphereLight&&!o.isDirectionalLight){const d=o.getWorldPosition(new THREE.Vector3()).distanceToSquared(eye);lights.push({o,d});}});
+ lights.sort((a,b)=>a.d-b.d);
+ const active=lights.filter(l=>l.o.intensity>0).slice(0,6).map(l=>l.o),keep=new Set(active);
+ const oldSize=renderer.getSize(new THREE.Vector2()),oldDpr=renderer.getPixelRatio();
+ try{
+  for(const l of lights)if(!keep.has(l.o)){changed.push([l.o,l.o.visible]);l.o.visible=false;}
+  for(const [budget] of reflections)budget.enabled=false;
+  renderer.setPixelRatio(1);renderer.setSize(size,size,false);
+  mark1820('panorama-face-start',{id:phase1822Capture.id,i,localLights:active.length,totalLocalLights:lights.length});
+  const t=performance.now();if(phase10Renderer)phase10Renderer.render(renderer,c,{allowLod:false});else renderer.render(scene,c);
+  if(renderer.getContext().isContextLost())throw Error('Context lost during capture');
+  const jpeg=renderer.domElement.toDataURL('image/jpeg',.82);if(!jpeg.startsWith('data:image/jpeg;base64,'))throw Error('JPEG encoding failed');
+  return {name:FACE_NAMES[i],jpeg,localLights:active.length,totalLocalLights:lights.length,ms:performance.now()-t};
+ }finally{for(const [o,visible] of changed)o.visible=visible;for(const [budget,enabled] of reflections)budget.enabled=enabled;renderer.setPixelRatio(oldDpr);renderer.setSize(oldSize.x,oldSize.y,false);}
+}
 function captureLitePanorama(id,night,size){
  if(!qaPage||!new URLSearchParams(location.search).has('panoramaCapture')||!state.initialReady||!Number.isInteger(size)||size<128||size>MAX_IMAGE_EDGE)return {error:'Capture unavailable'};
  const room=STAGE1_PLAN_SKETCHES[id];if(!room&&id!=='SITE')return {error:'No verified camera-location mapping yet'};
