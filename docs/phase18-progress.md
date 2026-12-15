@@ -11,7 +11,7 @@ Baseline: [f344142bbf20b0280728958e481552c409c7a447](https://github.com/Mdanson2
 | 18.4 | Asset partitioning | Testing — offline package generation and full asset integrity tests passed |
 | 18.5 | Geometry LOD | Testing — four furniture LODs generated and verified; IFC simplification/runtime switching pending |
 | 18.6 | Texture and material optimization | Testing — adaptive studio resolutions and shared texture catalog verified; compressed encoding/atlases/material pooling pending |
-| 18.7 | Offline lighting and furniture | Not started |
+| 18.7 | Offline lighting and furniture | Testing — exact furniture templates and preliminary lighting grids verified; runtime/cinematic acceptance pending |
 | 18.8 | Spatial streaming | Not started |
 | 18.9 | CPU/GPU resource lifecycle | Not started |
 | 18.10 | Visibility and occlusion | Not started |
@@ -49,7 +49,7 @@ See [2026-12-15 baseline report](phase18-baseline-20261215.md). Exact detached b
 
 Benchmark the unoptimized main commit and separately the 18.19 UI branch after browser acceptance. Use reproducible camera positions, room routes, lighting and floor changes, fixed viewport and network profiles; separate cold-cache and warm-cache runs. Record initial transfer, first usable interaction, per-asset transfer, frame intervals (median/p95/p99), renderer draw calls/triangles, JS heap where supported, estimated decoded geometry/texture/GPU resources, navigation/collision work, shader stalls and context losses. Repeat room/floor loops and record peak and post-warmup growth. Use null/unavailable for unsupported instrumentation; distinguish software GPU/emulation from actual devices. No performance claim until measurements are obtained.
 
-Implementation progress: 4/19 stages implemented, 18.5 and 18.6 partially implemented, 18.1 partially measured; 0/19 fully verified. No measured performance improvement claimed. No merge or publication.
+Implementation progress: 4/19 stages implemented, 18.5–18.7 partially implemented, 18.1 partially measured; 0/19 fully verified. No measured performance improvement claimed. No merge or publication.
 
 ## 18.2 diagnostics evidence — 2026-12-15
 
@@ -95,3 +95,10 @@ Implementation progress: 4/19 stages implemented, 18.5 and 18.6 partially implem
 - Exact isolated Windows build `a14834bf7cf420c5654d595afa2f2a20e1bb5c24`: npm build exit 0 (Vite 12.04s); all 40 combined tests passed, none skipped, 6 new tests. Shared catalog `/phase18-textures/manifest.f5a3ee3ce7c231f1.json`, SHA-256 `f5a3ee3ce7c231f1f81d7882d25ed23ceb59237652335988d88245ad74053af1`, 66,184 bytes. Logs `phase18-texture-build.log`, `phase18-texture-tests.log`, exit records both 0.
 - Chrome SwiftShader startup/error-path smoke, simulated navigator memory/CPU indicators 2 GiB/2 logical CPUs, manifest deliberately blocked: 3/3 passed. Normal preview created six 256x256 studio canvases plus roof 256; diagnostics parameter alone same; local QA created six 512x512 studio canvases plus 256 roof, diagnostics reported expected memory estimate. Local report `phase18-texture-smoke.json`. Not a full-house visual or real-device memory benchmark.
 - Pending actual compressed texture build/verification, full-scene visual testing, true atlas/material reuse and furniture shared-texture integration. No merge or production deployment.
+
+## 18.7 offline lighting and furniture — 2026-12-15
+
+- Implementation commits: `629182c2c3c8fe15227c63d4a3c62581e4c2dedb`, `ae75aa7be9fc82ce923027534a0a9e6516b685a1`, `219df7578cfda86587f44d36671c48dabceea06a`, `ec1169a0efe3491b069389028427c0cff8da529d`, `0f7a80140ade8e146d939a46df880a0a796707a4`; tests `5306ced83a0ecd02d0b01787114b9e2aa0e8e034`.
+- Generated 35 exact high-detail binary furniture templates, 10,837,466 bytes total, 165,319 triangles. Existing 140 GLB LOD variants remain available. All original vertex/normal/UV/index buffers, mesh names, component metadata, material identity/side, groups and overall envelope checked against procedural originals. Caller-owned geometry copies and material selection retained; templates are not a new collision representation. Optional localhost `?qa&offlineFurniture` preloads selected frequent models with 2 MB payload cap and SHA-256 verification, otherwise procedural path stays active. Templates cleared after initial enhancement setup. Unit tests verify successful preload, budget skip, bad hash rejection, geometry independence and fallback. Default public/cinematic path unchanged. No full-scene browser preload test or performance comparison yet.
+- Generated 32 states of the existing 19 base house lighting emitters (day/night, house on/off, independent three-layer controls) and 20 preliminary floor-sample grids for 10 provisional room footprints, 16×16×4 float32 each, total 81,920 bytes. Direct artificial-light attenuation estimated offline with 1,130 wall/column bounding boxes used for approximate occlusion. These are not UV lightmaps, ambient occlusion or physically accurate full-scene day/night bakes; they omit natural daylight, indirect bounce, reflection and other stage-specific emitters. Not applied to live renderer. Actual AO, complete UV lightmaps, reflection approximations and visual comparison remain outstanding. No certified room or electrical design assertions.
+- Exact isolated Windows checkout `5306ced83a0ecd02d0b01787114b9e2aa0e8e034`: full npm build exit 0 (Vite 15.34s), 45/45 combined automated tests passed, 0 skipped, 5 new tests. Logs `phase18-offline-build.log` and `phase18-offline-tests.log`, exit records both 0. KTX2 encoder still unavailable. No runtime CPU/RAM/FPS savings claimed, no source IFC edits, no deployment or merge.
