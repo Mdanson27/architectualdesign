@@ -46,8 +46,11 @@ export function createAdaptiveGraphics({deviceMemory,initialLevel=initialGraphic
   if(lastTime===null){lastTime=time;return false;}
   const delta=time-lastTime;lastTime=time;return sample(delta);
  }
+ function resetConservative(){
+  if(level!==0){level=0;changes++;}lastChange=elapsed;suspend();
+ }
  function status(){return {automatic:true,level,profile:GRAPHICS_PROFILES[level].id,
   scale:GRAPHICS_PROFILES[level].scale,frames,windows,changes,p75FrameMs:lastP75,
   estimatedFps:lastP75?1000/lastP75:null,sourceGeometryRetained:true};}
- return {sample,tick,suspend,status,pixelRatio:(dpr,w,h)=>graphicsPixelRatio(dpr,w,h,level)};
+ return {sample,tick,suspend,resetConservative,status,pixelRatio:(dpr,w,h)=>graphicsPixelRatio(dpr,w,h,level)};
 }
