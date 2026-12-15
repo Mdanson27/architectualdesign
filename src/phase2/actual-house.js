@@ -2148,7 +2148,7 @@ function animate(scheduled){
  if(state.mode==='walk')advanceWalk(dt);
  else if(orbit.enabled)orbit.update();
  if(scheduledFrame)camera.updateMatrixWorld();
- const cameraChanged=before?!before.equals(camera.matrixWorld):false;
+ const cameraChanged=before?before.elements.some((v,i)=>Math.abs(v-camera.matrixWorld.elements[i])>1e-6):false;
  state.decor?.focus(camera.position);
  if(state.mapOpen){lastMapUpdate+=dt;if(lastMapUpdate>.12){mapDraw();lastMapUpdate=0;}}
  if(state.mode==='walk'){
