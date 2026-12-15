@@ -62,7 +62,9 @@
     "test:phase18-graphics-modes": "node --test tests/verify-phase18-graphics-modes.mjs",
     "capture:panoramas": "node scripts/phase18-capture-panoramas.mjs",
     "test:phase18-panorama": "node --test tests/verify-phase18-panorama.mjs",
-    "test:phase18-recovery": "node --test tests/verify-phase18-recovery.mjs"
+    "test:phase18-recovery": "node --test tests/verify-phase18-recovery.mjs",
+    "build:room-inspection": "node scripts/phase1821-room-inspection.mjs",
+    "test:phase1821": "node --test tests/verify-phase1821-inspection.mjs"
   },
   "dependencies": {
     "three": "^0.181.0"
