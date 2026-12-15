@@ -7,7 +7,7 @@ Baseline: [f344142bbf20b0280728958e481552c409c7a447](https://github.com/Mdanson2
 | 18.19 | Sidebar and immersive viewing (priority 1) | Testing — implemented; focused tests pass |
 | 18.1 | Complete performance baseline | Testing — static build measured; browser timeout |
 | 18.2 | Diagnostics | Testing — implemented; 6 focused tests and 3 browser smoke cases passed |
-| 18.3 | Device detection | Not started |
+| 18.3 | Device detection | Testing — implemented; focused tests, build, startup smoke pass |
 | 18.4 | Asset partitioning | Not started |
 | 18.5 | Geometry LOD | Not started |
 | 18.6 | Texture and material optimization | Not started |
@@ -49,7 +49,7 @@ See [2026-12-15 baseline report](phase18-baseline-20261215.md). Exact detached b
 
 Benchmark the unoptimized main commit and separately the 18.19 UI branch after browser acceptance. Use reproducible camera positions, room routes, lighting and floor changes, fixed viewport and network profiles; separate cold-cache and warm-cache runs. Record initial transfer, first usable interaction, per-asset transfer, frame intervals (median/p95/p99), renderer draw calls/triangles, JS heap where supported, estimated decoded geometry/texture/GPU resources, navigation/collision work, shader stalls and context losses. Repeat room/floor loops and record peak and post-warmup growth. Use null/unavailable for unsupported instrumentation; distinguish software GPU/emulation from actual devices. No performance claim until measurements are obtained.
 
-Implementation progress: 2/19 stages implemented, 1 additional stage partially measured; 0/19 fully verified. No measured performance improvement claimed. No merge or publication.
+Implementation progress: 3/19 stages implemented, 1 additional stage partially measured; 0/19 fully verified. No measured performance improvement claimed. No merge or publication.
 
 ## 18.2 diagnostics evidence — 2026-12-15
 
@@ -60,3 +60,11 @@ Implementation progress: 2/19 stages implemented, 1 additional stage partially m
 - Exact branch head checked out in isolated D:\\AutoMinds-Spaces-Phase18-Diagnostics; syntax check for actual-house.js passed. Focused Node tests passed 6/6, combined with sidebar tests 13/13. Vite transformed 87 modules and built in 8.97 s. Output contains the compressed manifest and 147 GLBs; zero KTX2 files. Final postprocessing exit code was not captured, so only Vite and observed assets are confirmed. Bundle warning for chunks >500 kB remains; actualHouse gzip increased from 209.50 kB baseline to 214.28 kB with both 18.19 and 18.2.
 - Actual Chrome browser smoke test, headless SwiftShader on Windows, deliberate HTTP 404 for IFC assets: 3/3 passed (normal preview no panel/API; diagnostics parameter without QA no panel/API; local QA+diagnostics shows panel/API and records renderer-created, manifest-fetch-start, initialization-failed). Raw local report: D:\\AutoMinds-Spaces-Phase18-Diagnostics\\phase18-diagnostics-smoke.json. This is a startup/error-path smoke test, not proof of full architectural scene rendering or performance.
 - Outstanding: complete full-scene browser run, validate actual frame/room/memory samples and observer overhead, revisit 18.1 readiness timeout, and execute architectural regression and 18.19 full visual acceptance. Production unchanged.
+
+## 18.3 device detection — 2026-12-15
+
+- Implementation commits: `48118fa66d9a7ab9f17bc05f1e3a336359ab91a1`, `b2ac9fd55b236a56efc142d037366aa6a717a603`, `0a72c55238b27869667184a193b3db8e97303db4`; test commit `b1e343cbd8652e8881222a782d481c5398d62a66`.
+- Files: `src/phase2/phase18-device-capabilities.js`, `src/phase2/phase12-adaptive-graphics.js`, `src/phase2/actual-house.js`, `tests/verify-phase18-device-capabilities.mjs`.
+- Coarse advisory device hints plus actual existing WebGL context limits; no second context, debug renderer fingerprint, or startup stress test. Constrained/unknown devices start lightweight with one concurrent layer load, standard devices balanced with two; sustained frame-time evidence governs subsequent resolution changes. Normal renderer starts without antialiasing and with default power preference; legacy localhost QA retains antialiasing and high-performance preference for reference captures. Hardware dimensions constrain DPR. Data-saving/network deterioration resets to conservative quality; context loss pauses rendering and restoration resets adaptation. Unsupported initialization displays an explicit error; static/360 fallback and manual profile UI are not yet implemented. Room assets still load in full; no RAM or FPS improvement established.
+- Exact detached checkout b1e343c in isolated D:\\AutoMinds-Spaces-Phase18-Diagnostics. Syntax check passed. Node combined tests: 23/23 (9 new, 13 earlier, 1 legacy phase12 suite), exit 0. Full npm build exit 0, Vite 12.66s, 76 compressed layers (67 meshopt), 35 furniture assets/70 variants. KTX2 tools unavailable locally; canvas fallback enabled. Build log `phase18-device-build-verified.log`, exit record `phase18-device-build-exit.txt`.
+- Re-ran existing Chrome SwiftShader startup/error-path smoke: 3/3 passed, deliberate manifest 404; confirms renderer initialization and diagnostics gating on the new build, not full-scene rendering or actual device adaptation. Device tests use simulated hints and synthetic frame intervals. Full-scene browser acceptance, real hardware/device tests, architectural regression, and 18.1 benchmark remain pending. No deployment or merge.
