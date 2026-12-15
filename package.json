@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node scripts/phase13-compress-assets.mjs && node scripts/phase13-bake-textures.mjs && node scripts/phase14-export-furniture.mjs",
+    "build": "vite build && node scripts/phase13-compress-assets.mjs && node scripts/phase13-bake-textures.mjs && node scripts/phase14-export-furniture.mjs && node scripts/phase18-spatial-packages.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test:site": "node tests/verify-site-context.mjs",
     "test:windows": "node tests/verify-glazing.mjs",
@@ -45,7 +45,9 @@
     "test:phase12": "node tests/verify-phase12-adaptive-graphics.mjs",
     "test:phase13": "node tests/verify-phase13-compression.mjs",
     "test:phase14": "node tests/verify-phase14-furniture.mjs",
-    "test:phase14abc": "node tests/verify-phase14abc-integration.mjs"
+    "test:phase14abc": "node tests/verify-phase14abc-integration.mjs",
+    "build:spatial": "node scripts/phase18-spatial-packages.mjs",
+    "test:phase18-spatial": "node --test tests/verify-phase18-spatial-packages.mjs"
   },
   "dependencies": {
     "three": "^0.181.0"
