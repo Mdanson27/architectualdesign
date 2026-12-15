@@ -19,8 +19,8 @@ async function unzip(raw,expected,signal){
  if(raw[0]!==0x1f||raw[1]!==0x8b){check(raw.length===expected,'Unexpected decoded size');return raw;}
  const data=await boundedRead(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip')),expected,signal);check(data.length===expected,'Decoded length mismatch');return data;
 }
-export async function fetchSpatialManifest({assetURL,fetcher=globalThis.fetch,signal}){
- const raw=await fetchBytes(fetcher,assetURL('/ifc/house/phase18-spatial/index.json'),4096,signal),index=JSON.parse(new TextDecoder().decode(raw));
+export async function fetchSpatialManifest({assetURL,fetcher=globalThis.fetch,signal,inspection=false}){
+ const raw=await fetchBytes(fetcher,assetURL(inspection?'/ifc/house/phase18-spatial/inspection-index.json':'/ifc/house/phase18-spatial/index.json'),4096,signal),index=JSON.parse(new TextDecoder().decode(raw));
  check(/^\/ifc\/house\/phase18-spatial\/manifest\.[a-f0-9]{16}\.json$/.test(index.manifest)&&Number.isSafeInteger(index.bytes)&&index.bytes>0&&index.bytes<=2*1024*1024,'Invalid spatial index');
  const bytes=await fetchBytes(fetcher,assetURL(index.manifest),index.bytes,signal);check(bytes.length===index.bytes&&await digest(bytes)===index.sha256,'Manifest integrity mismatch');const manifest=JSON.parse(new TextDecoder().decode(bytes));validateSpatialManifest(manifest);return manifest;
 }
