@@ -71,6 +71,9 @@ const qaPage=new URLSearchParams(location.search).has('qa')&&
  (location.hostname==='localhost'||location.hostname==='127.0.0.1');
 const phase18RecoveryEnabled=qaPage&&new URLSearchParams(location.search).has('recovery');
 const phase18StartupQA=qaPage&&new URLSearchParams(location.search).has('startup');
+const phase1820Probe=qaPage&&new URLSearchParams(location.search).has('startupProbe');
+const phase1820Stages=[];
+function mark1820(stage,extra={}){if(phase1820Probe){phase1820Stages.push({stage,ms:performance.now(),...extra});console.info('[Phase 18.20]',stage,JSON.stringify(extra));}}
 const phase18Recovery=phase18RecoveryEnabled?createRecoveryPolicy():null;
 const phase18LoadAbort=new AbortController();
 const phase18Requests=phase18RecoveryEnabled?createReliableRequests({onStatus:s=>{if($('progressLabel'))$('progressLabel').textContent='Connection interrupted · retry '+s.attempt+' of 3';}}):null;
@@ -94,7 +97,7 @@ const refs = [
 ];
 let phase18Hints=readDeviceHints(window),phase18Gpu=null;
 let phase18Device=classifyDevice(phase18Hints),phase18ContextLost=false,phase18ContextLosses=0;
-let phase12ReferenceCapture=qaPage&&new URLSearchParams(location.search).has('panoramaCapture');
+let phase12ReferenceCapture=qaPage&&(new URLSearchParams(location.search).has('panoramaCapture')||phase1820Probe);
 const phase18ModesEnabled=qaPage&&new URLSearchParams(location.search).has('graphics');
 let phase18ModesUI=null,lastModeSample=null,lastModeLevel=null;
 phase18Diag?.mark('renderer-create-start',{device:phase18Device});
@@ -178,7 +181,7 @@ const state={
  nextLayerIndex:0,totalLayers:0,loadedLayers:0,visibleMeshes:0
 };
 let toastTimer=null,lastMapUpdate=0,lastHudUpdate=0;
-let phase10Renderer=null,phase18Visibility=null,phase18Collision=null,phase18Scheduler=null;
+let phase10Renderer=null,phase18Visibility=null,phase18Collision=null,phase18Scheduler=null,phase1820BatchOptions=null;
 const phase18SchedulingEnabled=phase18ModesEnabled||qaPage&&new URLSearchParams(location.search).has('scheduling');
 function wakeScheduledFrame(){phase18Scheduler?.invalidate();}
 function syncScheduledPause(){phase18Scheduler?.setPaused(document.hidden||phase18ContextLost||!state.initialReady);}
@@ -1020,19 +1023,21 @@ async function syncSourceLayers(initialManifest){
  if(phase18CollisionEnabled)phase18Collision=createCollisionRaycaster({sourceMeshes:state.meshes.map(r=>r.mesh)});
  if(phase18StartupQA){progress(100,'Preparing rendering batches');await new Promise(resolve=>setTimeout(resolve,0));}
  if(phase18Diag?.active)phase18Diag.mark('batching-start');
- phase10Renderer=createPhase10Renderer({scene,sourceRecords:state.meshes,residency:createPhase11Residency({now:()=>performance.now()+(qaPage?phase11QAClockOffset:0)}),
+ const batchOptions={scene,sourceRecords:state.meshes,residency:createPhase11Residency({now:()=>performance.now()+(qaPage?phase11QAClockOffset:0)}),
   roots:[sourceRoot,state.siteContext?.root,state.stage4LivingDining?.root,state.phase15?.root,
    state.stage5BedroomsStudy?.root,state.stage6WetAreas?.root,
    state.stage7StairsBalconiesLighting?.root,state.dining?.root,
    ...[...state.decor.rooms.values()].map(room=>room.zone),state.movedSofa?.root,state.stairSafety?.root,
-   state.balconies?.root]});
+   state.balconies?.root]};
+ if(phase1820Probe){mark1820('batching-deferred',{sourceLayers:state.layers.size,meshes:state.meshes.length});phase1820BatchOptions=batchOptions;phase10Renderer=null;}
+ else phase10Renderer=createPhase10Renderer(batchOptions);
  if(phase18VisibilityEnabled){
   const candidates=new Set(state.meshes.filter(r=>r.category==='furniture').map(r=>r.mesh));
   scene.traverse(o=>{if(o.isMesh&&o.userData.phase14Asset&&!o.userData.phase14CollisionOnly)candidates.add(o);});
   phase18Visibility=createVisibilityPass({occluders:state.meshes.filter(r=>r.category==='walls').map(r=>r.mesh),candidates:[...candidates]});
  }
  if(phase18Diag?.active)phase18Diag.mark('batching-complete');
- console.info('[Phase 10 render optimization]',phase10Renderer.status());
+ console.info('[Phase 10 render optimization]',phase10Renderer?.status()??'Deferred for local startup isolation');
  if(!state.initialReady)startIntro();
  else if(state.mode==='orbit'&&!state.stairHighlight&&!state.showGatePreview){
   if(publicPreview)frameBuilding();else focusMainBuilding();
@@ -1050,6 +1055,7 @@ async function syncSourceLayers(initialManifest){
 function startIntro(){
  if(state.initialReady)return;
  state.initialReady=true;
+ mark1820('model-ready-before-render');
  syncScheduledPause();wakeScheduledFrame();
  if(phase18Diag?.active)phase18Diag.ready();
  $('loading').classList.add('hidden');
@@ -2518,6 +2524,9 @@ if(isLocalQA){
   phase18FrameSchedulerStatus:()=>phase18Scheduler?.status()??null,
   phase18GraphicsModeStatus:()=>phase18Modes?.status()??null,
   phase18RecoveryStatus:()=>({policy:phase18Recovery?.status()??null,requests:phase18Requests?.status()??null}),
+  phase1820Status:()=>phase1820Probe?{ready:state.initialReady,sourceLayers:state.layers.size,stages:phase1820Stages.slice(),batching:phase10Renderer?.status()??null,heap:performance.memory?.usedJSHeapSize??null}:null,
+  phase1820BuildBatches:()=>{if(!phase1820Probe||!state.initialReady||!phase1820BatchOptions)return null;mark1820('batch-build-start');const t=performance.now();phase10Renderer?.dispose();phase10Renderer=createPhase10Renderer(phase1820BatchOptions);mark1820('batch-build-complete',{durationMs:performance.now()-t,...phase10Renderer.status()});return phase10Renderer.status();},
+  phase1820RenderOne:()=>{if(!phase1820Probe||!state.initialReady)return null;mark1820('first-frame-start',{batched:!!phase10Renderer});const t=performance.now();if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:false});else renderer.render(scene,camera);const submittedMs=performance.now()-t;mark1820('first-frame-submitted',{submittedMs});return {submittedMs,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,contextLost:renderer.getContext().isContextLost()};},
   phase18PanoramaCapture:(id,night=false,size=256)=>captureLitePanorama(id,night,size),
   phase18SelectGraphicsMode:id=>{const result=phase18Modes?.select(id)??{ok:false};if(result.ok)applyGraphicsSelection();return result;},
   phase18InvalidateFrame:wakeScheduledFrame,
