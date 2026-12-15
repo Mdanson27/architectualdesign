@@ -145,11 +145,12 @@ export async function buildSpatialPackages(root='dist'){
   invariant(count===source.json.nodes.length,'Source coverage mismatch '+layer.name);
   coverage.push({layer:layer.name,sourcePath:layer.glb,sourceSha256:hash(bytes),sourceNodes:count,unindexedNodes:unindexed,fragmentCount:groups.size});
  }
- let furnitureCatalog=null;
- try{const file=await fs.readFile(path.join(base,'furniture','manifest.json')),catalog=JSON.parse(file);let variants=0;
+ let furnitureCatalog=null,file=null;
+ try{file=await fs.readFile(path.join(base,'furniture','manifest.json'));}catch(e){if(e.code!=='ENOENT')throw e;}
+ if(file){const catalog=JSON.parse(file);let variants=0;
   for(const a of catalog.assets)for(const v of Object.values(a.variants)){invariant(/^\/furniture\/[A-Za-z0-9_.-]+\.glb$/.test(v.path),'Unsafe furniture asset');const bytes=await fs.readFile(path.join(base,v.path.slice(1)));invariant(bytes.length===v.bytes&&hash(bytes)===v.sha256,'Furniture asset mismatch '+v.path);variants++;}
   furnitureCatalog={path:'/furniture/manifest.json',sha256:hash(file),bytes:file.length,assets:catalog.assets.length,variants,placement:'runtime procedural placement; not yet assigned to rooms'};
- }catch(e){if(e.code!=='ENOENT')throw e;}
+ }
  const out={schema:'autominds.spaces.spatial-packages.v1',furnitureCatalog,sourceManifestSha256:hash(sourceBytes),sourceElementIndexSha256:hash(indexBytes),
   coordinateSystem:'original IFC world XYZ metres',roomBoundaries:'provisional; not certified IFC rooms',activation:'offline-generated; legacy loader remains active',geometryPolicy:'lossless node/primitive/view preservation, structural nodes never room-owned',knownExclusions:manifest.missingOrFailed,
   packages,assets,coverage,totals:{sourceLayers:coverage.length,sourceNodes:coverage.reduce((n,x)=>n+x.sourceNodes,0),unindexedNodes:coverage.reduce((n,x)=>n+x.unindexedNodes,0),assets:assets.length,packages:packages.length,nonemptyPackages:packages.filter(x=>x.assets.length).length,reusedOriginalAssets:assets.filter(x=>x.reusedOriginal).length,splitAssets:assets.filter(x=>!x.reusedOriginal).length,rawBytes:assets.reduce((n,x)=>n+x.rawBytes,0),gzipBytes:assets.reduce((n,x)=>n+x.gzip.bytes,0),preferredBytes:assets.reduce((n,x)=>n+Math.min(x.rawBytes,x.gzip.bytes,x.meshopt?.compressedBytes??Infinity),0),newFragmentBytes:assets.filter(x=>!x.reusedOriginal).reduce((n,x)=>n+x.rawBytes+x.gzip.bytes,0)}};
