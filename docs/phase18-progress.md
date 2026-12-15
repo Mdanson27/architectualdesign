@@ -5,7 +5,7 @@ Baseline: [f344142bbf20b0280728958e481552c409c7a447](https://github.com/Mdanson2
 | Stage | Description | Status |
 |---|---|---|
 | 18.19 | Sidebar and immersive viewing (priority 1) | Testing — implemented; focused tests pass |
-| 18.1 | Complete performance baseline | Not started — browser measurements pending |
+| 18.1 | Complete performance baseline | Testing — static build measured; browser timeout |
 | 18.2 | Diagnostics | Not started |
 | 18.3 | Device detection | Not started |
 | 18.4 | Asset partitioning | Not started |
@@ -41,8 +41,12 @@ Baseline: [f344142bbf20b0280728958e481552c409c7a447](https://github.com/Mdanson2
 - Do not mark stage verified until these gates pass.
 - Existing architectural baseline counts are handover values, not remeasured here.
 
+## 18.1 baseline evidence
+
+See [2026-12-15 baseline report](phase18-baseline-20261215.md). Exact detached baseline build exited 0, manifest reports 76 layers and 2,575 indexed products; preferred compressed size 12,027,944 bytes. Local browser measurement ended after 98.577 seconds with a DevTools evaluation timeout before readiness. No scenario samples. Local KTX2 output absent. Benchmark harness committed; browser retry, room-level and memory measurements pending.
+
 ## 18.1 baseline plan
 
 Benchmark the unoptimized main commit and separately the 18.19 UI branch after browser acceptance. Use reproducible camera positions, room routes, lighting and floor changes, fixed viewport and network profiles; separate cold-cache and warm-cache runs. Record initial transfer, first usable interaction, per-asset transfer, frame intervals (median/p95/p99), renderer draw calls/triangles, JS heap where supported, estimated decoded geometry/texture/GPU resources, navigation/collision work, shader stalls and context losses. Repeat room/floor loops and record peak and post-warmup growth. Use null/unavailable for unsupported instrumentation; distinguish software GPU/emulation from actual devices. No performance claim until measurements are obtained.
 
-Implementation progress: 1/19 stages implemented; 0/19 fully verified. No measured performance improvement claimed. No merge or publication.
+Implementation progress: 1/19 stages implemented, 1 additional stage partially measured; 0/19 fully verified. No measured performance improvement claimed. No merge or publication.
