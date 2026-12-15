@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {getOfflineFurniture} from './phase18-offline-furniture.js';
 
 // Original procedural models, authored for AutoMinds Spaces. Dimensions
 // are design proposals in metres, not surveyed product specifications.
@@ -73,7 +74,9 @@ export function fitFurnitureEnvelope(root,min,max){
 }
 export function createFurnitureAsset(id,{detail='high',materials}={}){
  const spec=FURNITURE_CATALOG[id];if(!spec||!['high','medium','low','ultra'].includes(detail))throw Error('Unknown furniture asset or detail');
- const m=materials??createFurnitureMaterials(),g=new THREE.Group();
+ const m=materials??createFurnitureMaterials();
+ const offline=getOfflineFurniture(id,detail,m);if(offline)return offline;
+ const g=new THREE.Group();
  g.name='PHASE14_'+id.toUpperCase().replaceAll('-','_');
  g.userData={assetId:id,detail,originalDesign:true,briefPages:spec.pages,clientApproved:false,visualConceptOnly:true};
  const high=detail==='high',medium=detail==='medium',ultra=detail==='ultra';
