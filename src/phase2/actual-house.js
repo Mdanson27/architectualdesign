@@ -53,6 +53,7 @@ import {createFrameScheduler} from './phase18-frame-scheduler.js';
 import {createGraphicsModes,installGraphicsModeControls} from './phase18-graphics-modes.js';
 import {STAGE1_PLAN_SKETCHES,polygonBounds} from './stage1-plan-crosswalk.js';
 import {FACE_NAMES,MAX_IMAGE_EDGE} from './phase18-panorama-policy.js';
+import {createReliableRequests,createRecoveryPolicy} from './phase18-recovery.js';
 import {createPhase11Residency,loadLayersInOrder,loadingConcurrency} from './phase11-residency.js';
 import {createPlanCirculationCorrections} from './plan-circulation.js';
 import {implementOpenPlanMaidAccess,createMainEntranceWallFinish} from './open-plan-access.js';
@@ -68,6 +69,10 @@ const assetURL = file => import.meta.env.BASE_URL + String(file).replace(/^\/+/,
 const publicPreview = import.meta.env.VITE_PUBLIC_PREVIEW === 'true';
 const qaPage=new URLSearchParams(location.search).has('qa')&&
  (location.hostname==='localhost'||location.hostname==='127.0.0.1');
+const phase18RecoveryEnabled=qaPage&&new URLSearchParams(location.search).has('recovery');
+const phase18Recovery=phase18RecoveryEnabled?createRecoveryPolicy():null;
+const phase18LoadAbort=new AbortController();
+const phase18Requests=phase18RecoveryEnabled?createReliableRequests({onStatus:s=>{if($('progressLabel'))$('progressLabel').textContent='Connection interrupted · retry '+s.attempt+' of 3';}}):null;
 const phase18Diag=createPhase18Diagnostics({enabled:qaPage&&new URLSearchParams(location.search).has('diagnostics')});
 if(publicPreview&&!qaPage)document.documentElement.classList.add('production-design');
 if(publicPreview){
@@ -113,9 +118,9 @@ let graphicsStorage=null;try{graphicsStorage=window.localStorage;}catch{}
 const phase18Modes=phase18ModesEnabled?createGraphicsModes({storage:graphicsStorage,device:()=>phase18Device,autoLevel:()=>phase12Graphics.status().level,onChange:()=>{phase18ModesUI?.update();wakeScheduledFrame();}}):null;
 function resetModeTiming(){lastModeSample=null;phase18Modes?.suspend();}
 function phase18PixelRatio(dpr,w,h){return phase18Modes?phase18Modes.pixelRatio(dpr,w,h,phase18Gpu):limitDevicePixelRatio(phase12Graphics.pixelRatio(dpr,w,h),w,h,phase18Gpu);}
-function phase18DeviceStatus(){return {hints:phase18Hints,gpu:phase18Gpu,classification:phase18Device,contextLost:phase18ContextLost,contextLosses:phase18ContextLosses,graphics:phase12Graphics.status(),viewMode:phase18Modes?.status()??null};}
-renderer.domElement.addEventListener('webglcontextlost',()=>{phase18ContextLost=true;phase18ContextLosses++;resetModeTiming();phase12Graphics.resetConservative();phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);});
-renderer.domElement.addEventListener('webglcontextrestored',()=>{phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);phase18ContextLost=false;phase12Graphics.resetConservative();phase18Modes?.recover('webgl-context-restored');phase18ModesUI?.update();});
+function phase18DeviceStatus(){return {hints:phase18Hints,gpu:phase18Gpu,classification:phase18Device,contextLost:phase18ContextLost,contextLosses:phase18ContextLosses,graphics:phase12Graphics.status(),viewMode:phase18Modes?.status()??null,recovery:phase18Recovery?.status()??null,network:phase18Requests?.status()??null};}
+renderer.domElement.addEventListener('webglcontextlost',()=>{phase18ContextLost=true;phase18ContextLosses++;if(phase18Recovery){const recovery=phase18Recovery.lost();if(recovery.state==='reload-required'){phase18LoadAbort.abort();phase18Requests.cancelAll();fatal('Repeated graphics context loss. Reload the viewer to try again.');}else toast('Graphics paused. Waiting for the browser to restore the rendering context.');}resetModeTiming();phase12Graphics.resetConservative();phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);const recovery=phase18Recovery?.restored();phase18ContextLost=recovery?.state==='reload-required';phase12Graphics.resetConservative();phase18Modes?.recover('webgl-context-restored');phase18ModesUI?.update();if(phase18Recovery&&!phase18ContextLost)toast('Graphics restored using conservative rendering settings.');});
 const phase18Connection=navigator.connection??navigator.mozConnection??navigator.webkitConnection;
 phase18Connection?.addEventListener?.('change',()=>{const wasWeak=phase18Device.weakNetwork;phase18Hints=readDeviceHints(window);phase18Device=classifyDevice(phase18Hints,phase18Gpu);if(!wasWeak&&phase18Device.weakNetwork)phase12Graphics.resetConservative();phase18ModesUI?.update();});
 phase18Diag?.bindCanvas(renderer.domElement);
@@ -154,7 +159,7 @@ const raycaster=new THREE.Raycaster();
 const downcaster=new THREE.Raycaster();
 const clock=new THREE.Clock();
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const phase13Assets=createCompressedAssetLoader({loader,assetURL});
+const phase13Assets=createCompressedAssetLoader({loader,assetURL,reliable:phase18Requests});
 const keys={};
 const world=new THREE.Vector3();
 const state={
@@ -202,6 +207,7 @@ function fatal(message){
  $('loading').classList.add('hidden');
  $('intro').classList.add('hidden');
  $('error').classList.remove('hidden');
+ if(phase18RecoveryEnabled){const label=document.createElement('p');label.id='phase18RecoveryNotice';label.textContent='Reload to retry. The 360° image gallery is not available until model captures are complete.';if(!$('phase18RecoveryNotice'))$('error').append(label);}
 }
 const defaultStudioResolution=chooseStudioTextureResolution({device:phase18Device,hints:phase18Hints,gpu:phase18Gpu,qaPage:qaPage&&!phase18ModesEnabled});
 const phase18TextureResolution=phase18Modes?.startupTexture(defaultStudioResolution,phase18Gpu)??defaultStudioResolution;
@@ -961,9 +967,8 @@ function syncNewLayers(initialManifest){
 async function syncSourceLayers(initialManifest){
  let manifest=initialManifest;
  if(!manifest){
-  const res=await fetch(assetURL('/ifc/house/manifest.json')+'?cache='+Date.now(),{cache:'no-store'});
-  if(!res.ok)throw new Error('Cannot fetch source geometry manifest ('+res.status+').');
-  manifest=await res.json();
+  if(phase18Requests)manifest=await phase18Requests.json(assetURL('/ifc/house/manifest.json'),{cache:'no-cache',limit:2*1024*1024,signal:phase18LoadAbort.signal});
+  else{const res=await fetch(assetURL('/ifc/house/manifest.json')+'?cache='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('Cannot fetch source geometry manifest ('+res.status+').');manifest=await res.json();}
  }
  state.sourceManifest=manifest;
  const entries=manifest.layers.filter(x=>x.glb && x.bounds)
@@ -980,9 +985,9 @@ async function syncSourceLayers(initialManifest){
  phase11Loading=await loadLayersInOrder(newEntries,{
   concurrency:phase18Device.loadingConcurrency,
   load:layer=>{
-   if(!phase18Diag?.active)return phase13Assets.load(layer);
+   if(!phase18Diag?.active)return phase13Assets.load(layer,phase18RecoveryEnabled?phase18LoadAbort.signal:undefined);
    phase18Diag.startLayer(layer.name);
-   return phase13Assets.load(layer).then(value=>{phase18Diag.finishLayer(layer.name,true);return value;},err=>{phase18Diag.finishLayer(layer.name,false);throw err;});
+   return phase13Assets.load(layer,phase18RecoveryEnabled?phase18LoadAbort.signal:undefined).then(value=>{phase18Diag.finishLayer(layer.name,true);return value;},err=>{phase18Diag.finishLayer(layer.name,false);throw err;});
   },
   attach:async(layer,gltf)=>{
    const elements=await addSourceLayer(layer,gltf);
@@ -1000,6 +1005,7 @@ async function syncSourceLayers(initialManifest){
    toast('Some source components could not be displayed: '+layer.name);
   }
  });
+ if(phase18RecoveryEnabled&&state.layers.size!==state.totalLayers){phase18Recovery.failed('incomplete-source-layers');throw Error('House loading incomplete: '+state.layers.size+'/'+state.totalLayers+' layers. Reload to retry missing source geometry.');}
  if(phase18Diag?.active)phase18Diag.mark('enhancements-start');
  setupEnhancements();
  if(phase18Diag?.active)phase18Diag.mark('enhancements-complete');
@@ -1059,13 +1065,9 @@ function startIntro(){
 async function begin(){
  try{
   if(phase18Diag?.active)phase18Diag.mark('manifest-fetch-start');
-  const [metaResp,elementResp]=await Promise.all([
-   fetch(assetURL('/ifc/house/manifest.json')+'?x='+Date.now(),{cache:'no-store'}),
-   fetch(assetURL('/ifc/house/source-elements.json'),{cache:'force-cache'})
-  ]);
-  if(!metaResp.ok)throw new Error('Missing IFC model manifest.');
-  if(!elementResp.ok)throw new Error('Missing IFC source element classification.');
-  const [manifest,map]=await Promise.all([metaResp.json(),elementResp.json()]);
+  let manifest,map;
+  if(phase18Requests){[manifest,map]=await Promise.all([phase18Requests.json(assetURL('/ifc/house/manifest.json'),{limit:2*1024*1024,cache:'no-cache',signal:phase18LoadAbort.signal}),phase18Requests.json(assetURL('/ifc/house/source-elements.json'),{limit:4*1024*1024,cache:'no-cache',signal:phase18LoadAbort.signal})]);}
+  else{const [metaResp,elementResp]=await Promise.all([fetch(assetURL('/ifc/house/manifest.json')+'?x='+Date.now(),{cache:'no-store'}),fetch(assetURL('/ifc/house/source-elements.json'),{cache:'force-cache'})]);if(!metaResp.ok)throw new Error('Missing IFC model manifest.');if(!elementResp.ok)throw new Error('Missing IFC source element classification.');[manifest,map]=await Promise.all([metaResp.json(),elementResp.json()]);}
   state.elements=map;
   state.sourceManifest=manifest;
   if(phase18Diag?.active)phase18Diag.mark('manifest-ready',{layers:manifest.layers.length,elements:Object.keys(map).length});
@@ -2510,6 +2512,7 @@ if(isLocalQA){
   phase18CollisionStatus:()=>phase18Collision?.status()??null,
   phase18FrameSchedulerStatus:()=>phase18Scheduler?.status()??null,
   phase18GraphicsModeStatus:()=>phase18Modes?.status()??null,
+  phase18RecoveryStatus:()=>({policy:phase18Recovery?.status()??null,requests:phase18Requests?.status()??null}),
   phase18PanoramaCapture:(id,night=false,size=256)=>captureLitePanorama(id,night,size),
   phase18SelectGraphicsMode:id=>{const result=phase18Modes?.select(id)??{ok:false};if(result.ok)applyGraphicsSelection();return result;},
   phase18InvalidateFrame:wakeScheduledFrame,
@@ -2834,6 +2837,7 @@ if(phase18SchedulingEnabled){
  phase18Connection?.addEventListener?.('change',wakeScheduledFrame);window.addEventListener('blur',wakeScheduledFrame);window.addEventListener('focus',wakeScheduledFrame);
  syncScheduledPause();
 }else renderer.setAnimationLoop(animate);
+if(phase18RecoveryEnabled){window.addEventListener('pagehide',e=>{if(!e.persisted){phase18LoadAbort.abort();phase18Requests.cancelAll();}});window.addEventListener('offline',()=>{phase12Graphics.resetConservative();toast('Internet connection interrupted. Cached assets may remain usable; reconnect to retry failed downloads.');});window.addEventListener('online',()=>toast('Connection restored. Reload if the house did not finish loading.'));}
 const resizeAndWake=()=>{syncViewport();wakeScheduledFrame();};
 window.addEventListener('resize',resizeAndWake);
 window.visualViewport?.addEventListener('resize',resizeAndWake);
