@@ -67,3 +67,23 @@ export function createResourceLifecycle({maxCacheBytes=8*1024*1024,maxEstimatedB
  function status(){const t=totals();return {...t,owners:owners.size,resources:resources.size,sharedResources:[...resources.values()].filter(e=>e.refs>1).length,externalResources:[...resources.values()].filter(e=>e.external).length,pendingOperations:operations.size,cacheEntries:cache.size,overBudget:t.estimatedBytes>maxEstimatedBytes,maxEstimatedBytes,actualGpuBytes:null,...stats};}
  return {retain,release,cachePut,cacheGet,evict,trimCache,beginOperation,recover,status};
 }
+
+ // Adapter is exclusively for privately parsed GLTF assets. Legacy source
+ // objects remain outside this ownership domain.
+export function createLifecycleAssetAdapter({lifecycle,load,attachRoot,ownedImages=false}){
+ function release(gltf){if(!gltf)return;for(const scene of new Set([gltf.scene,...(gltf.scenes??[])]))scene?.removeFromParent?.();lifecycle.release(gltf);}
+ async function loadOwned(asset,signal){
+  const controller=new AbortController(),cancel=()=>controller.abort();signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)cancel();
+  const op=lifecycle.beginOperation(asset.id,{cancel});let gltf=null;
+  try{
+   gltf=await load(asset,controller.signal,n=>op.setBytes(n));
+   lifecycle.retain(gltf,collectOwnedResources([...new Set([gltf.scene,...(gltf.scenes??[])])],{ownedImages}));
+   op.finish();lifecycle.trimCache(0);
+   if(controller.signal.aborted)throw new DOMException('Aborted','AbortError');
+   if(lifecycle.status().overBudget)throw Error('Estimated resource budget exceeded; reduce the load plan before retrying');
+   return gltf;
+  }catch(e){release(gltf);throw e;}
+  finally{op.finish();signal?.removeEventListener('abort',cancel);}
+ }
+ return {load:loadOwned,attach:gltf=>attachRoot.add(gltf.scene),release};
+}
