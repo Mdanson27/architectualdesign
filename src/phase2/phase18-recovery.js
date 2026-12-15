@@ -16,10 +16,10 @@ export function createReliableRequests({fetcher=globalThis.fetch,online=()=>glob
     if(operation.signal.aborted)throw abortError();
     if(!online()){stats.offline++;throw new AssetRequestError('Device is offline. Reconnect and retry.');}
     const ctl=new AbortController(),cancel=()=>ctl.abort();operation.signal.addEventListener('abort',cancel,{once:true});
-    let timedOut=false,reader=null;const timer=setTimeout(()=>{timedOut=true;stats.timeouts++;ctl.abort();},timeoutMs);stats.attempts++;stats.inflight++;
+    let timedOut=false,reader=null;const stopRead=()=>{reader?.cancel().catch(()=>{});};ctl.signal.addEventListener('abort',stopRead,{once:true});const timer=setTimeout(()=>{timedOut=true;stats.timeouts++;ctl.abort();},timeoutMs);stats.attempts++;stats.inflight++;
     try{
      const response=await fetcher(url,{signal:ctl.signal,cache:i?'reload':cache});
-     if(!response.ok)throw new AssetRequestError('Asset HTTP '+response.status,{status:response.status,retryable:[408,425,429,500,502,503,504].includes(response.status)});
+     if(!response.ok){response.body?.cancel().catch(()=>{});throw new AssetRequestError('Asset HTTP '+response.status,{status:response.status,retryable:[408,425,429,500,502,503,504].includes(response.status)});}
      if(!response.body)throw new AssetRequestError('Asset response has no body',{retryable:true});
      reader=response.body.getReader();const chunks=[];let count=0;
      for(;;){if(ctl.signal.aborted)throw abortError();const {done,value}=await reader.read();if(ctl.signal.aborted)throw abortError();if(done)break;count+=value.byteLength;if(count>limit)throw new AssetRequestError('Asset exceeds transfer budget');chunks.push(value);}
@@ -27,7 +27,7 @@ export function createReliableRequests({fetcher=globalThis.fetch,online=()=>glob
      const out=new Uint8Array(count);let offset=0;for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.byteLength;}
      stats.bytes+=count;stats.successes++;return out;
     }catch(e){if(operation.signal.aborted)throw abortError();error=timedOut?new AssetRequestError('Asset download timed out',{retryable:true}):e instanceof AssetRequestError?e:new AssetRequestError(String(e?.message??e),{retryable:true});}
-    finally{clearTimeout(timer);operation.signal.removeEventListener('abort',cancel);if(reader){try{await reader.cancel();}catch{}try{reader.releaseLock();}catch{}}stats.inflight--;}
+    finally{clearTimeout(timer);ctl.signal.removeEventListener('abort',stopRead);operation.signal.removeEventListener('abort',cancel);if(reader){try{await reader.cancel();}catch{}try{reader.releaseLock();}catch{}}stats.inflight--;}
     if(!error.retryable||i+1>=Math.max(1,Math.min(3,maxAttempts)))break;
     stats.retries++;try{onStatus({kind:'retry',attempt:i+2,message:error.message});}catch{}await wait(350*2**i,operation.signal);
    }
