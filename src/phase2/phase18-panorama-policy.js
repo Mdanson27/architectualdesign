@@ -11,10 +11,12 @@ export const LOCATIONS=Object.freeze([
  ['F-BALCONY-1','Balcony 1','first'],['F-BALCONY-2','Balcony 2','first'],['F-BALCONY-3','Balcony 3','first'],['SITE','Exterior / compound','site']
 ].map(([id,label,floor])=>Object.freeze({id,label,floor})));
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
-export function validatePanoramaManifest(m){
+export function validatePanoramaManifest(m,{allowReview=false}={}){
+ check(!m?.reviewOnly||allowReview&&m.renderPolicy==='model-materials-limited-local-lights-no-live-reflection','Review-only catalog is not a release catalog');
  check(m?.schema===PANORAMA_SCHEMA&&m.source==='integrated-model-capture'&&/^[a-f0-9]{40}$/.test(m.commit)&&Array.isArray(m.views)&&m.views.length<=LOCATIONS.length*2,'Invalid panorama manifest');
  const seen=new Set();
  for(const v of m.views){
+  if(m.reviewOnly)check(v.review==='pending'&&v.renderPolicy===m.renderPolicy,'Invalid review provenance');
   check(LOCATIONS.some(l=>l.id===v.id)&&['day','night'].includes(v.light)&&!seen.has(v.id+'/'+v.light),'Invalid or duplicate view');seen.add(v.id+'/'+v.light);
   check(Array.isArray(v.eye)&&v.eye.length===3&&v.eye.every(Number.isFinite)&&v.floorVerified===true&&v.width===v.height&&Number.isInteger(v.width)&&v.width>0&&v.width<=MAX_IMAGE_EDGE,'Unverified viewpoint or invalid size');
   check(Array.isArray(v.faces)&&v.faces.length===6,'Incomplete panorama');
