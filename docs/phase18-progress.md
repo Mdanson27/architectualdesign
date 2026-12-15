@@ -6,7 +6,7 @@ Baseline: [f344142bbf20b0280728958e481552c409c7a447](https://github.com/Mdanson2
 |---|---|---|
 | 18.19 | Sidebar and immersive viewing (priority 1) | Testing — implemented; focused tests pass |
 | 18.1 | Complete performance baseline | Testing — static build measured; browser timeout |
-| 18.2 | Diagnostics | Not started |
+| 18.2 | Diagnostics | Testing — implemented; 6 focused tests and 3 browser smoke cases passed |
 | 18.3 | Device detection | Not started |
 | 18.4 | Asset partitioning | Not started |
 | 18.5 | Geometry LOD | Not started |
@@ -49,4 +49,14 @@ See [2026-12-15 baseline report](phase18-baseline-20261215.md). Exact detached b
 
 Benchmark the unoptimized main commit and separately the 18.19 UI branch after browser acceptance. Use reproducible camera positions, room routes, lighting and floor changes, fixed viewport and network profiles; separate cold-cache and warm-cache runs. Record initial transfer, first usable interaction, per-asset transfer, frame intervals (median/p95/p99), renderer draw calls/triangles, JS heap where supported, estimated decoded geometry/texture/GPU resources, navigation/collision work, shader stalls and context losses. Repeat room/floor loops and record peak and post-warmup growth. Use null/unavailable for unsupported instrumentation; distinguish software GPU/emulation from actual devices. No performance claim until measurements are obtained.
 
-Implementation progress: 1/19 stages implemented, 1 additional stage partially measured; 0/19 fully verified. No measured performance improvement claimed. No merge or publication.
+Implementation progress: 2/19 stages implemented, 1 additional stage partially measured; 0/19 fully verified. No measured performance improvement claimed. No merge or publication.
+
+## 18.2 diagnostics evidence — 2026-12-15
+
+- Implementation commits: `20bb8ef1e0033a55893aba0727ccc609909af4c9`, `e6ae3c84c9844e1833c1a77f3f4b3141c6b0ae46`. Test commit: `5abe72780fb353bb324a4ae457f22086ad4e0b41`.
+- Files: `src/phase2/phase18-diagnostics.js`, `src/phase2/actual-house.js`, `tests/verify-phase18-diagnostics.mjs`.
+- Activate only on localhost/127.0.0.1 using `actual-house.html?preview&qa&diagnostics`; use `window.__AutoMindsDiagnostics.snapshot()` for JSON and `refreshResources()` for an explicit resource scan. Close button releases observers, UI and timer. No diagnostics observer, panel or timer is created without opt-in. No remote telemetry.
+- Tracks renderer creation, metadata, textures, individual layer load/attachment, enhancements, batching, ready and first rendered frame; bounded frame intervals and CPU render/collision samples; long-frame observer when supported; pending layer operations; graphics mode, source layer IDs, provisional room lookup, residency, renderer counts, device indicators, context events, warnings and optional JS heap. Resource scan deduplicates CPU backing buffers and estimates RGBA8-equivalent mipmapped textures and compressed payload sizes; actual GPU allocations, shader compilation, decoded temporary data and browser cache bytes are not measurable here. Room package tracking awaits 18.4/18.8. No performance improvement claimed.
+- Exact branch head checked out in isolated D:\\AutoMinds-Spaces-Phase18-Diagnostics; syntax check for actual-house.js passed. Focused Node tests passed 6/6, combined with sidebar tests 13/13. Vite transformed 87 modules and built in 8.97 s. Output contains the compressed manifest and 147 GLBs; zero KTX2 files. Final postprocessing exit code was not captured, so only Vite and observed assets are confirmed. Bundle warning for chunks >500 kB remains; actualHouse gzip increased from 209.50 kB baseline to 214.28 kB with both 18.19 and 18.2.
+- Actual Chrome browser smoke test, headless SwiftShader on Windows, deliberate HTTP 404 for IFC assets: 3/3 passed (normal preview no panel/API; diagnostics parameter without QA no panel/API; local QA+diagnostics shows panel/API and records renderer-created, manifest-fetch-start, initialization-failed). Raw local report: D:\\AutoMinds-Spaces-Phase18-Diagnostics\\phase18-diagnostics-smoke.json. This is a startup/error-path smoke test, not proof of full architectural scene rendering or performance.
+- Outstanding: complete full-scene browser run, validate actual frame/room/memory samples and observer overhead, revisit 18.1 readiness timeout, and execute architectural regression and 18.19 full visual acceptance. Production unchanged.
