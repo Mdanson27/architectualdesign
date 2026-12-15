@@ -17,7 +17,7 @@ try{
  const page=path.join(temp,'bake.html');
  // Match CanvasTexture.flipY=true by flipping source rows before KTX2 encoding.
  const html='<!doctype html><meta charset="utf-8"><pre id="baked"></pre><script>'+drawStudioTexture.toString()+
-  ';const names='+JSON.stringify(STUDIO_TEXTURE_NAMES)+';const result={};for(const name of names){const src=drawStudioTexture(name);const out=document.createElement("canvas");out.width=src.width;out.height=src.height;const c=out.getContext("2d");c.translate(0,out.height);c.scale(1,-1);c.drawImage(src,0,0);result[name]=out.toDataURL("image/png").split(",")[1];}document.getElementById("baked").textContent=JSON.stringify(result);</script>';
+  ';const names='+JSON.stringify(STUDIO_TEXTURE_NAMES)+';const result={};for(const name of names)for(const resolution of [512,256,128]){const src=drawStudioTexture(name,resolution);const out=document.createElement("canvas");out.width=src.width;out.height=src.height;const c=out.getContext("2d");c.translate(0,out.height);c.scale(1,-1);c.drawImage(src,0,0);result[name+":"+resolution]=out.toDataURL("image/png").split(",")[1];}document.getElementById("baked").textContent=JSON.stringify(result);</script>';
  await fs.writeFile(page,html);
  const dom=execFileSync(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-extensions','--no-first-run','--user-data-dir='+path.join(temp,'chrome'),'--dump-dom',pathToFileURL(page).href],{encoding:'utf8',maxBuffer:16*1024*1024,timeout:60000,stdio:['ignore','pipe','pipe']});
  const match=dom.match(/<pre id="baked">([^<]+)<\/pre>/);
@@ -25,23 +25,24 @@ try{
  const pngs=JSON.parse(match[1]);
  const dir=path.join(root,'phase13-textures');await fs.mkdir(dir,{recursive:true});
  const records=[];
- for(const name of STUDIO_TEXTURE_NAMES){
-  if(!pngs[name])throw Error('Missing source texture '+name);
+ for(const name of STUDIO_TEXTURE_NAMES)for(const resolution of [512,256,128]){
+  const key=name+':'+resolution;
+  if(!pngs[key])throw Error('Missing source texture '+name);
   const input=path.join(temp,name+'.png'),output=path.join(temp,name+'.ktx2');
-  await fs.writeFile(input,Buffer.from(pngs[name],'base64'));
+  await fs.writeFile(input,Buffer.from(pngs[key],'base64'));
   execFileSync(ktx,['create','--format','R8G8B8A8_SRGB','--assign-tf','srgb','--assign-primaries','bt709','--generate-mipmap','--encode','uastc','--uastc-quality','3','--zstd','18',input,output],{stdio:'inherit',timeout:120000});
   execFileSync(ktx,['validate',output],{stdio:'inherit'});
   const bytes=await fs.readFile(output),container=readKTX(bytes);
-  if(container.pixelWidth!==512||container.pixelHeight!==512||container.levels.length!==10||container.vkFormat!==0)throw Error('Unexpected KTX2 texture metadata '+name);
-  const hash=createHash('sha256').update(bytes).digest('hex'),file=name+'.'+hash.slice(0,16)+'.ktx2';
+  if(container.pixelWidth!==resolution||container.pixelHeight!==resolution||container.levels.length!==Math.log2(resolution)+1||container.vkFormat!==0)throw Error('Unexpected KTX2 texture metadata '+name);
+  const hash=createHash('sha256').update(bytes).digest('hex'),file=name+(resolution===512?'':'.'+resolution)+'.'+hash.slice(0,16)+'.ktx2';
   await fs.writeFile(path.join(dir,file),bytes);
-  records.push({name,path:'/phase13-textures/'+file,bytes:bytes.length,sha256:hash,width:512,height:512,mipLevels:10,source:'procedural-canvas',encoding:'UASTC-Zstd',colorSpace:'srgb',orientation:'canvas-flipY-baked'});
+  records.push({name,path:'/phase13-textures/'+file,bytes:bytes.length,sha256:hash,width:resolution,height:resolution,mipLevels:Math.log2(resolution)+1,source:'procedural-canvas',encoding:'UASTC-Zstd',colorSpace:'srgb',orientation:'canvas-flipY-baked'});
  }
  const basis=path.join('node_modules','three','examples','jsm','libs','basis');
  await fs.mkdir(path.join(dir,'basis'),{recursive:true});
  for(const name of ['basis_transcoder.js','basis_transcoder.wasm'])await fs.copyFile(path.join(basis,name),path.join(dir,'basis',name));
  const mp=path.join(root,'ifc/house/manifest.json'),manifest=JSON.parse(await fs.readFile(mp,'utf8'));
- manifest.phase13Textures={schema:'autominds.studio-textures.v1',textures:records,encodedBytes:records.reduce((n,t)=>n+t.bytes,0),canvasFallback:true};
+ manifest.phase13Textures={schema:'autominds.studio-textures.v1',textures:records.filter(t=>t.width===512),variants:records.filter(t=>t.width!==512),encodedBytes:records.filter(t=>t.width===512).reduce((n,t)=>n+t.bytes,0),variantEncodedBytes:records.filter(t=>t.width!==512).reduce((n,t)=>n+t.bytes,0),canvasFallback:true};
  await fs.writeFile(mp,JSON.stringify(manifest,null,2)+'\n');
  console.log('PHASE13_KTX2_BAKE',JSON.stringify(manifest.phase13Textures));
 }finally{await fs.rm(temp,{recursive:true,force:true});}
