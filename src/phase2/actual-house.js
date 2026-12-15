@@ -51,6 +51,8 @@ import {createVisibilityPass,roomVisibilityContext} from './phase18-visibility.j
 import {createCollisionRaycaster} from './phase18-collision.js';
 import {createFrameScheduler} from './phase18-frame-scheduler.js';
 import {createGraphicsModes,installGraphicsModeControls} from './phase18-graphics-modes.js';
+import {STAGE1_PLAN_SKETCHES,polygonBounds} from './stage1-plan-crosswalk.js';
+import {FACE_NAMES,MAX_IMAGE_EDGE} from './phase18-panorama-policy.js';
 import {createPhase11Residency,loadLayersInOrder,loadingConcurrency} from './phase11-residency.js';
 import {createPlanCirculationCorrections} from './plan-circulation.js';
 import {implementOpenPlanMaidAccess,createMainEntranceWallFinish} from './open-plan-access.js';
@@ -86,7 +88,7 @@ const refs = [
 ];
 let phase18Hints=readDeviceHints(window),phase18Gpu=null;
 let phase18Device=classifyDevice(phase18Hints),phase18ContextLost=false,phase18ContextLosses=0;
-let phase12ReferenceCapture=false;
+let phase12ReferenceCapture=qaPage&&new URLSearchParams(location.search).has('panoramaCapture');
 const phase18ModesEnabled=qaPage&&new URLSearchParams(location.search).has('graphics');
 let phase18ModesUI=null,lastModeSample=null,lastModeLevel=null;
 phase18Diag?.mark('renderer-create-start',{device:phase18Device});
@@ -2508,6 +2510,7 @@ if(isLocalQA){
   phase18CollisionStatus:()=>phase18Collision?.status()??null,
   phase18FrameSchedulerStatus:()=>phase18Scheduler?.status()??null,
   phase18GraphicsModeStatus:()=>phase18Modes?.status()??null,
+  phase18PanoramaCapture:(id,night=false,size=256)=>captureLitePanorama(id,night,size),
   phase18SelectGraphicsMode:id=>{const result=phase18Modes?.select(id)??{ok:false};if(result.ok)applyGraphicsSelection();return result;},
   phase18InvalidateFrame:wakeScheduledFrame,
   phase13Status:()=>({loader:phase13Assets.status(),manifest:state.sourceManifest?.phase13??null,textures:phase13Textures,sourceLayers:state.layers.size}),
@@ -2786,6 +2789,38 @@ if(isLocalQA){
    }));
   }
  };
+}
+// Local capture session only. Each face is rendered from a source-backed
+// standing point using the integrated scene, not a synthetic substitute.
+function captureLitePanorama(id,night,size){
+ if(!qaPage||!new URLSearchParams(location.search).has('panoramaCapture')||!state.initialReady||!Number.isInteger(size)||size<128||size>MAX_IMAGE_EDGE)return {error:'Capture unavailable'};
+ const room=STAGE1_PLAN_SKETCHES[id];if(!room&&id!=='SITE')return {error:'No verified camera-location mapping yet'};
+ phase12ReferenceCapture=true;phase12Graphics.suspend();if(state.mode==='walk')exitWalk();
+ state.floor='all';state.sectionEnabled=false;state.showSurroundings=true;state.showFurniture=true;refreshVisibility();
+ let spawn;
+ if(id==='SITE')spawn=state.siteWalk?.outdoorSpawn();
+ else{
+  const b=polygonBounds(room.vertices),y=room.floor==='first'?3.3:0;
+  // Prefer the exact source-backed floor and reject placement inside solids.
+  spawn=findSpawn(y,(b.minX+b.maxX)/2-state.origin.x,(b.minZ+b.maxZ)/2-state.origin.z,{outline:room.vertices});
+  if(spawn&&!insidePolygon([spawn.x+state.origin.x,spawn.z+state.origin.z],room.vertices))spawn=null;
+ }
+ if(!spawn)return {error:'No source-backed safe standing point'};
+ if(state.night!==Boolean(night))toggleLighting();
+ const eye=spawn.clone().add(new THREE.Vector3(0,eyeHeight,0));
+ camera.position.copy(eye);state.decor?.focus(eye);
+ const c=new THREE.PerspectiveCamera(90,1,.07,700);c.position.copy(eye);
+ const directions=[[0,0,-1],[1,0,0],[0,0,1],[-1,0,0],[0,1,0],[0,-1,0]];
+ const oldSize=renderer.getSize(new THREE.Vector2()),oldDpr=renderer.getPixelRatio(),faces=[];
+ try{
+  renderer.setPixelRatio(1);renderer.setSize(size,size,false);
+  for(let i=0;i<6;i++){c.up.set(0,1,0);if(i===4)c.up.set(0,0,1);if(i===5)c.up.set(0,0,-1);c.lookAt(eye.clone().add(new THREE.Vector3(...directions[i])));c.updateMatrixWorld(true);
+   if(phase10Renderer)phase10Renderer.render(renderer,c,{allowLod:false});else renderer.render(scene,c);
+   if(renderer.getContext().isContextLost())throw Error('Context lost during capture');
+   const jpeg=renderer.domElement.toDataURL('image/jpeg',.78);if(!jpeg.startsWith('data:image/jpeg;base64,'))throw Error('JPEG encoding failed');faces.push({name:FACE_NAMES[i],jpeg});
+  }
+  return {id,light:night?'night':'day',eye:[eye.x+state.origin.x,eye.y,eye.z+state.origin.z],floorVerified:true,width:size,height:size,faces};
+ }finally{renderer.setPixelRatio(oldDpr);renderer.setSize(oldSize.x,oldSize.y,false);}
 }
 function applyGraphicsSelection(){phase12Graphics.suspend();resetModeTiming();if(phase18Modes?.status().automatic)phase12Graphics.resetConservative();if(!phase18ContextLost)syncViewport();phase18ModesUI?.update();wakeScheduledFrame();}
 if(phase18Modes)phase18ModesUI=installGraphicsModeControls({host:$('exploreSidebar'),controller:phase18Modes,onSelect:applyGraphicsSelection});
