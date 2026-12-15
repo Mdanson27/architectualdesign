@@ -49,6 +49,7 @@ import {createPhase15Integration} from './phase15-integration.js';
 import {createPhase10Renderer,createPhase10SpatialIndex} from './phase10-render-optimizer.js';
 import {createVisibilityPass,roomVisibilityContext} from './phase18-visibility.js';
 import {createCollisionRaycaster} from './phase18-collision.js';
+import {createFrameScheduler} from './phase18-frame-scheduler.js';
 import {createPhase11Residency,loadLayersInOrder,loadingConcurrency} from './phase11-residency.js';
 import {createPlanCirculationCorrections} from './plan-circulation.js';
 import {implementOpenPlanMaidAccess,createMainEntranceWallFinish} from './open-plan-access.js';
@@ -163,7 +164,10 @@ const state={
  nextLayerIndex:0,totalLayers:0,loadedLayers:0,visibleMeshes:0
 };
 let toastTimer=null,lastMapUpdate=0,lastHudUpdate=0;
-let phase10Renderer=null,phase18Visibility=null,phase18Collision=null;
+let phase10Renderer=null,phase18Visibility=null,phase18Collision=null,phase18Scheduler=null;
+const phase18SchedulingEnabled=qaPage&&new URLSearchParams(location.search).has('scheduling');
+function wakeScheduledFrame(){phase18Scheduler?.invalidate();}
+function syncScheduledPause(){phase18Scheduler?.setPaused(document.hidden||phase18ContextLost||!state.initialReady);}
 const phase18CollisionEnabled=qaPage&&new URLSearchParams(location.search).has('collision');
 const phase18VisibilityEnabled=qaPage&&new URLSearchParams(location.search).has('visibility');
 let phase11Loading=null,layerSync=null,phase11QAClockOffset=0;
@@ -173,7 +177,7 @@ if(phase18Diag)phase18Diag.bindRuntime(()=>{
  const x=camera.position.x+state.origin.x,z=camera.position.z+state.origin.z;
  const floor=state.mode==='walk'?(state.footY>=2.5?'first':'ground'):state.floor;
  const room=state.mode==='walk'?state.stage1RoomAudit?.plan?.preliminarySourceCrosswalk?.entries.find(e=>e.level===floor&&e.provisionalIfcXZVertices?.length&&insidePolygon([x,z],e.provisionalIfcXZVertices)):null;
- return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,texturePolicy:phase18TextureStatus(),offlineFurniture:offlineFurnitureStatus(),visibility:phase18Visibility?.status()??null,collisionIndex:phase18Collision?.status()??null,canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
+ return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,texturePolicy:phase18TextureStatus(),offlineFurniture:offlineFurnitureStatus(),visibility:phase18Visibility?.status()??null,collisionIndex:phase18Collision?.status()??null,frameScheduler:phase18Scheduler?.status()??null,canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
 },()=>estimateSceneResources(scene,state.meshes));
 function toast(message){
  $('toast').textContent=message;$('toast').classList.add('show');
@@ -328,6 +332,7 @@ function layerIsVisible(layer){
  return true;
 }
 function refreshVisibility(){
+ wakeScheduledFrame();
  state.claraRooms?.update(state.floor,state.mode==='walk',state.showFurniture);
  let count=0;
  for(const {group,meta} of state.layers.values()){
@@ -941,7 +946,7 @@ function applyFloorSelection(choice){
 }
 function syncNewLayers(initialManifest){
  if(layerSync)return layerSync;
- layerSync=syncSourceLayers(initialManifest).finally(()=>{layerSync=null;});
+ layerSync=syncSourceLayers(initialManifest).finally(()=>{layerSync=null;syncScheduledPause();wakeScheduledFrame();});
  return layerSync;
 }
 async function syncSourceLayers(initialManifest){
@@ -1025,6 +1030,7 @@ async function syncSourceLayers(initialManifest){
 function startIntro(){
  if(state.initialReady)return;
  state.initialReady=true;
+ syncScheduledPause();wakeScheduledFrame();
  if(phase18Diag?.active)phase18Diag.ready();
  $('loading').classList.add('hidden');
  if(publicPreview||new URLSearchParams(location.search).has('preview')){
@@ -2124,18 +2130,25 @@ function syncViewport(){
  renderer.setSize(width,height);
  viewportWidth=width;viewportHeight=height;viewportDpr=dpr;
 }
-function animate(){
- const dt=Math.min(clock.getDelta(),.06);
+function animate(scheduled){
+ const scheduledFrame=scheduled&&typeof scheduled==='object'?scheduled:null;
+ const dt=scheduledFrame?scheduledFrame.dt:Math.min(clock.getDelta(),.06);
  // Avoid GPU drawing for hidden tabs; the clock still consumes elapsed time.
  if(document.hidden||phase18ContextLost){phase12Graphics.suspend();if(phase18Diag?.active)phase18Diag.suspend();return;}
  if(!state.initialReady){phase12Graphics.suspend();return;} // No unnecessary GPU uploads under the loading overlay.
- if(!(qaPage&&phase12ReferenceCapture))phase12Graphics.tick(performance.now());
+ if(!(qaPage&&phase12ReferenceCapture)){
+  if(!scheduledFrame||scheduledFrame.measure)phase12Graphics.tick(performance.now());else phase12Graphics.suspend();
+ }
  syncViewport(); // Reconcile even if the browser coalesces/delays resize events.
- if(state.doorSystem)state.doorSystem.update(dt);
+ const doorsMoving=state.doorSystem?.doors.some(d=>!d.removedFromPlan&&d.current!==d.target)??false;
+ if(state.doorSystem&&(!scheduledFrame||doorsMoving))state.doorSystem.update(dt);
  state.planCirculation?.kitchenDoor?.update(dt);
- state.stage3Kitchen?.update(dt);
+ if(!scheduledFrame||state.stage3Kitchen?.isAnimating?.())state.stage3Kitchen?.update(dt);
+ const before=scheduledFrame?camera.matrixWorld.clone():null;
  if(state.mode==='walk')advanceWalk(dt);
  else if(orbit.enabled)orbit.update();
+ if(scheduledFrame)camera.updateMatrixWorld();
+ const cameraChanged=before?!before.equals(camera.matrixWorld):false;
  state.decor?.focus(camera.position);
  if(state.mapOpen){lastMapUpdate+=dt;if(lastMapUpdate>.12){mapDraw();lastMapUpdate=0;}}
  if(state.mode==='walk'){
@@ -2149,7 +2162,7 @@ function animate(){
  // Local acceptance captures explicitly render each requested frame. Avoid
  // saturating the software GPU with continuous duplicate reference frames.
  // This never affects public rendering or the preceding live adaptation tests.
- if(qaPage&&phase12ReferenceCapture)return;
+ if(qaPage&&phase12ReferenceCapture)return false;
  const diagStart=phase18Diag?.active?performance.now():null;
  const draw=()=>{if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:true});else renderer.render(scene,camera);};
  if(phase18Visibility&&state.mode==='walk'&&state.walkZone==='house'&&!state.sectionEnabled){
@@ -2157,6 +2170,10 @@ function animate(){
   phase18Visibility.run({scene,camera,renderer,render:draw,roomContext:roomVisibilityContext({x:camera.position.x+state.origin.x,z:camera.position.z+state.origin.z,floor})});
  }else draw();
  if(diagStart!==null){const end=performance.now();phase18Diag.sample('render',end-diagStart);phase18Diag.frame(end);}
+ if(scheduledFrame){
+  const walking=state.mode==='walk'&&(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys[k])||Math.hypot(state.joyX,state.joyY)>.05);
+  return Boolean(walking||cameraChanged||state.doorSystem?.doors.some(d=>!d.removedFromPlan&&d.current!==d.target)||state.stage3Kitchen?.isAnimating?.());
+ }
 }
 // Browser-only acceptance diagnostics. Available only on a locally hosted ?qa preview.
 // This is intentionally not installed on public review URLs or normal client sessions.
@@ -2476,6 +2493,8 @@ if(isLocalQA){
   phase18OfflineFurnitureStatus:offlineFurnitureStatus,
   phase18VisibilityStatus:()=>phase18Visibility?.status()??null,
   phase18CollisionStatus:()=>phase18Collision?.status()??null,
+  phase18FrameSchedulerStatus:()=>phase18Scheduler?.status()??null,
+  phase18InvalidateFrame:wakeScheduledFrame,
   phase13Status:()=>({loader:phase13Assets.status(),manifest:state.sourceManifest?.phase13??null,textures:phase13Textures,sourceLayers:state.layers.size}),
   stage9PerformanceStatus:()=>{
    const resources=performance.getEntriesByType('resource');
@@ -2753,8 +2772,17 @@ if(isLocalQA){
   }
  };
 }
-document.addEventListener('visibilitychange',()=>{phase12Graphics.suspend();if(phase18Diag?.active)phase18Diag.suspend();});
-renderer.setAnimationLoop(animate);
-window.addEventListener('resize',syncViewport);
-window.visualViewport?.addEventListener('resize',syncViewport);
+document.addEventListener('visibilitychange',()=>{phase12Graphics.suspend();if(phase18Diag?.active)phase18Diag.suspend();syncScheduledPause();});
+if(phase18SchedulingEnabled){
+ phase18Scheduler=createFrameScheduler({frame:animate,profile:()=>phase12Graphics.status().level,onIdle:()=>{phase12Graphics.suspend();phase18Diag?.suspend();}});
+ for(const type of ['keydown','keyup','pointerdown','pointerup','pointercancel','click','input','change','wheel'])document.addEventListener(type,wakeScheduledFrame,{capture:true,passive:true});
+ renderer.domElement.addEventListener('pointermove',wakeScheduledFrame,{passive:true});touchJoystick.addEventListener('pointermove',wakeScheduledFrame,{passive:true});
+ orbit.addEventListener('change',wakeScheduledFrame);fps.addEventListener('change',wakeScheduledFrame);fps.addEventListener('lock',wakeScheduledFrame);fps.addEventListener('unlock',wakeScheduledFrame);
+ renderer.domElement.addEventListener('webglcontextlost',syncScheduledPause);renderer.domElement.addEventListener('webglcontextrestored',syncScheduledPause);
+ phase18Connection?.addEventListener?.('change',wakeScheduledFrame);window.addEventListener('blur',wakeScheduledFrame);window.addEventListener('focus',wakeScheduledFrame);
+ syncScheduledPause();
+}else renderer.setAnimationLoop(animate);
+const resizeAndWake=()=>{syncViewport();wakeScheduledFrame();};
+window.addEventListener('resize',resizeAndWake);
+window.visualViewport?.addEventListener('resize',resizeAndWake);
 console.info('[AutoMinds SPACES] Source-based full-house walkthrough initialized: architecture from IFC, appearance approximated from original renders.');
