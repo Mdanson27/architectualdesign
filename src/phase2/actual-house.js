@@ -2526,7 +2526,16 @@ if(isLocalQA){
   phase18RecoveryStatus:()=>({policy:phase18Recovery?.status()??null,requests:phase18Requests?.status()??null}),
   phase1820Status:()=>phase1820Probe?{ready:state.initialReady,sourceLayers:state.layers.size,stages:phase1820Stages.slice(),batching:phase10Renderer?.status()??null,heap:performance.memory?.usedJSHeapSize??null}:null,
   phase1820BuildBatches:()=>{if(!phase1820Probe||!state.initialReady||!phase1820BatchOptions)return null;mark1820('batch-build-start');const t=performance.now();phase10Renderer?.dispose();phase10Renderer=createPhase10Renderer(phase1820BatchOptions);mark1820('batch-build-complete',{durationMs:performance.now()-t,...phase10Renderer.status()});return phase10Renderer.status();},
-  phase1820RenderOne:()=>{if(!phase1820Probe||!state.initialReady)return null;mark1820('first-frame-start',{batched:!!phase10Renderer});const t=performance.now();if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:false});else renderer.render(scene,camera);const submittedMs=performance.now()-t;mark1820('first-frame-submitted',{submittedMs});return {submittedMs,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,contextLost:renderer.getContext().isContextLost()};},
+  phase1820RenderOne:(diagnostic='full')=>{
+   if(!phase1820Probe||!state.initialReady||!['full','basic'].includes(diagnostic))return null;
+   const basic=diagnostic==='basic',originalOverride=scene.overrideMaterial,reflections=[];
+   const simple=basic?new THREE.MeshBasicMaterial({color:0xb7b5af}):null;
+   if(basic){scene.overrideMaterial=simple;scene.traverse(o=>{if(o.userData.reflectionBudget){reflections.push([o.userData.reflectionBudget,o.userData.reflectionBudget.enabled]);o.userData.reflectionBudget.enabled=false;}});}
+   mark1820('first-frame-start',{batched:!!phase10Renderer,diagnostic});const t=performance.now();
+   try{if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:false});else renderer.render(scene,camera);
+    const submittedMs=performance.now()-t;mark1820('first-frame-submitted',{submittedMs,diagnostic});return {diagnostic,submittedMs,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,contextLost:renderer.getContext().isContextLost()};}
+   finally{scene.overrideMaterial=originalOverride;for(const [budget,enabled] of reflections)budget.enabled=enabled;simple?.dispose();}
+  },
   phase18PanoramaCapture:(id,night=false,size=256)=>captureLitePanorama(id,night,size),
   phase18SelectGraphicsMode:id=>{const result=phase18Modes?.select(id)??{ok:false};if(result.ok)applyGraphicsSelection();return result;},
   phase18InvalidateFrame:wakeScheduledFrame,
