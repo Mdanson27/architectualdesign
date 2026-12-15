@@ -48,6 +48,7 @@ import {auditFurniture} from './phase14abc-integration.js';
 import {createPhase15Integration} from './phase15-integration.js';
 import {createPhase10Renderer,createPhase10SpatialIndex} from './phase10-render-optimizer.js';
 import {createVisibilityPass,roomVisibilityContext} from './phase18-visibility.js';
+import {createCollisionRaycaster} from './phase18-collision.js';
 import {createPhase11Residency,loadLayersInOrder,loadingConcurrency} from './phase11-residency.js';
 import {createPlanCirculationCorrections} from './plan-circulation.js';
 import {implementOpenPlanMaidAccess,createMainEntranceWallFinish} from './open-plan-access.js';
@@ -162,7 +163,8 @@ const state={
  nextLayerIndex:0,totalLayers:0,loadedLayers:0,visibleMeshes:0
 };
 let toastTimer=null,lastMapUpdate=0,lastHudUpdate=0;
-let phase10Renderer=null,phase18Visibility=null;
+let phase10Renderer=null,phase18Visibility=null,phase18Collision=null;
+const phase18CollisionEnabled=qaPage&&new URLSearchParams(location.search).has('collision');
 const phase18VisibilityEnabled=qaPage&&new URLSearchParams(location.search).has('visibility');
 let phase11Loading=null,layerSync=null,phase11QAClockOffset=0;
 const phase10Indexes=new Map();
@@ -171,7 +173,7 @@ if(phase18Diag)phase18Diag.bindRuntime(()=>{
  const x=camera.position.x+state.origin.x,z=camera.position.z+state.origin.z;
  const floor=state.mode==='walk'?(state.footY>=2.5?'first':'ground'):state.floor;
  const room=state.mode==='walk'?state.stage1RoomAudit?.plan?.preliminarySourceCrosswalk?.entries.find(e=>e.level===floor&&e.provisionalIfcXZVertices?.length&&insidePolygon([x,z],e.provisionalIfcXZVertices)):null;
- return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,texturePolicy:phase18TextureStatus(),offlineFurniture:offlineFurnitureStatus(),visibility:phase18Visibility?.status()??null,canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
+ return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,texturePolicy:phase18TextureStatus(),offlineFurniture:offlineFurnitureStatus(),visibility:phase18Visibility?.status()??null,collisionIndex:phase18Collision?.status()??null,canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
 },()=>estimateSceneResources(scene,state.meshes));
 function toast(message){
  $('toast').textContent=message;$('toast').classList.add('show');
@@ -990,6 +992,8 @@ async function syncSourceLayers(initialManifest){
  // Rebuild only on a new source-layer import, not on the animation loop.
  phase10Renderer?.dispose();
  phase10Indexes.clear();
+ phase18Collision?.clear();
+ if(phase18CollisionEnabled)phase18Collision=createCollisionRaycaster({sourceMeshes:state.meshes.map(r=>r.mesh)});
  if(phase18Diag?.active)phase18Diag.mark('batching-start');
  phase10Renderer=createPhase10Renderer({scene,sourceRecords:state.meshes,residency:createPhase11Residency({now:()=>performance.now()+(qaPage?phase11QAClockOffset:0)}),
   roots:[sourceRoot,state.siteContext?.root,state.stage4LivingDining?.root,state.phase15?.root,
@@ -1176,7 +1180,7 @@ function sampleGround(x,z,targetY,maxRise=.9,maxFall=1.25){
    x>=stairBox.min.x-.02&&x<=stairBox.max.x+.02&&
    z>=stairBox.min.z-.02&&z<=stairBox.max.z+.02)candidates.push(stairDeck);
  if(!candidates.length)return outdoor();
- const hits=downcaster.intersectObjects(candidates,false);
+ const hits=phase18Collision?phase18Collision.query(downcaster,candidates):downcaster.intersectObjects(candidates,false);
  for(const h of hits){
   const y=h.point.y;
   const rise=y-targetY;
@@ -1399,7 +1403,7 @@ function detectObstacleCore(oldX,oldZ,nextX,nextZ,footY){
  for(const h of headHeights)for(const offset of [-clearanceRadius,0,clearanceRadius]){
   const origin=new THREE.Vector3(oldX,footY+h,oldZ).addScaledVector(sideways,offset);
   cast.set(origin,direction);
-  const hits=cast.intersectObjects(rayMeshes,false);
+  const hits=phase18Collision?phase18Collision.query(cast,rayMeshes):cast.intersectObjects(rayMeshes,false);
   const blocking=hits.find(hit=>{
    if(hit.distance>=distance+.19)return false;
    // An open IFC door is genuinely passable only through a wall aperture tied
@@ -2471,6 +2475,7 @@ if(isLocalQA){
   phase18TextureStatus,
   phase18OfflineFurnitureStatus:offlineFurnitureStatus,
   phase18VisibilityStatus:()=>phase18Visibility?.status()??null,
+  phase18CollisionStatus:()=>phase18Collision?.status()??null,
   phase13Status:()=>({loader:phase13Assets.status(),manifest:state.sourceManifest?.phase13??null,textures:phase13Textures,sourceLayers:state.layers.size}),
   stage9PerformanceStatus:()=>{
    const resources=performance.getEntriesByType('resource');
