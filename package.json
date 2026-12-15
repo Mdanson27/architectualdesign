@@ -61,7 +61,8 @@
     "test:phase18-scheduler": "node --test tests/verify-phase18-frame-scheduler.mjs",
     "test:phase18-graphics-modes": "node --test tests/verify-phase18-graphics-modes.mjs",
     "capture:panoramas": "node scripts/phase18-capture-panoramas.mjs",
-    "test:phase18-panorama": "node --test tests/verify-phase18-panorama.mjs"
+    "test:phase18-panorama": "node --test tests/verify-phase18-panorama.mjs",
+    "test:phase18-recovery": "node --test tests/verify-phase18-recovery.mjs"
   },
   "dependencies": {
     "three": "^0.181.0"
