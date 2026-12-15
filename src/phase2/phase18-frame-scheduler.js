@@ -1,6 +1,6 @@
 // Single pending animation callback. Idle/hidden sessions do not poll.
 // The caller owns simulation and returns true only while activity remains.
-export function createFrameScheduler({request=cb=>requestAnimationFrame(cb),cancel=id=>cancelAnimationFrame(id),now=()=>performance.now(),frame,profile=()=>0,onIdle=()=>{},idleTailMs=250,probeEveryMs=20000,probeDurationMs=7000}={}){
+export function createFrameScheduler({request=cb=>requestAnimationFrame(cb),cancel=id=>cancelAnimationFrame(id),now=()=>performance.now(),frame,profile=()=>0,allowProbe=()=>true,onIdle=()=>{},idleTailMs=250,probeEveryMs=20000,probeDurationMs=7000}={}){
  let pending=null,running=false,paused=true,dirty=false,disposed=false,last=null,nextDue=null,previousTarget=null,activeSince=null,holdUntil=0,probe=false;
  const stats={callbacks:0,frames:0,throttled:0,wakes:0,sleeps:0,probeFrames:0,targetFps:30,active:false};
  function queue(){if(!disposed&&!paused&&!running&&pending===null){pending=request(t=>{pending=null;tick(t);});}}
@@ -11,7 +11,7 @@ export function createFrameScheduler({request=cb=>requestAnimationFrame(cb),canc
   try{
    if(activeSince===null)activeSince=t;
    const elapsed=Math.max(0,t-activeSince),level=profile(),p=elapsed%probeEveryMs;
-   probe=level<2&&elapsed>=probeEveryMs-probeDurationMs&&p>=probeEveryMs-probeDurationMs;
+   probe=allowProbe()&&level<2&&elapsed>=probeEveryMs-probeDurationMs&&p>=probeEveryMs-probeDurationMs;
    const target=probe||level>=2?60:level===1?45:30;stats.targetFps=target;
    // Allow one millisecond of timestamp jitter at a 60 Hz display.
    if(previousTarget!==target){nextDue=null;previousTarget=target;}
