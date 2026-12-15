@@ -55,7 +55,8 @@
     "build:offline": "node scripts/phase18-offline-assets.mjs",
     "test:phase18-offline": "node --test tests/verify-phase18-offline-assets.mjs",
     "test:phase18-streaming": "node --test tests/verify-phase18-spatial-streaming.mjs",
-    "test:phase18-lifecycle": "node --test tests/verify-phase18-resource-lifecycle.mjs"
+    "test:phase18-lifecycle": "node --test tests/verify-phase18-resource-lifecycle.mjs",
+    "test:phase18-visibility": "node --test tests/verify-phase18-visibility.mjs"
   },
   "dependencies": {
     "three": "^0.181.0"
