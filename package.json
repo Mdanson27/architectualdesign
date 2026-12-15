@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node scripts/phase13-compress-assets.mjs && node scripts/phase13-bake-textures.mjs && node scripts/phase14-export-furniture.mjs && node scripts/phase18-spatial-packages.mjs && node scripts/phase18-geometry-lod.mjs && node scripts/phase18-shared-textures.mjs",
+    "build": "vite build && node scripts/phase13-compress-assets.mjs && node scripts/phase13-bake-textures.mjs && node scripts/phase14-export-furniture.mjs && node scripts/phase18-spatial-packages.mjs && node scripts/phase18-geometry-lod.mjs && node scripts/phase18-shared-textures.mjs && node scripts/phase18-offline-assets.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test:site": "node tests/verify-site-context.mjs",
     "test:windows": "node tests/verify-glazing.mjs",
@@ -51,7 +51,9 @@
     "build:lod": "node scripts/phase18-geometry-lod.mjs",
     "test:phase18-lod": "node --test tests/verify-phase18-geometry-lod.mjs",
     "build:textures": "node scripts/phase18-shared-textures.mjs",
-    "test:phase18-textures": "node --test tests/verify-phase18-textures.mjs"
+    "test:phase18-textures": "node --test tests/verify-phase18-textures.mjs",
+    "build:offline": "node scripts/phase18-offline-assets.mjs",
+    "test:phase18-offline": "node --test tests/verify-phase18-offline-assets.mjs"
   },
   "dependencies": {
     "three": "^0.181.0"
