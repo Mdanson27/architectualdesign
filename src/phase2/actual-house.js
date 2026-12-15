@@ -42,6 +42,7 @@ import {createCompressedAssetLoader} from './phase13-compressed-assets.js';
 import {drawStudioTexture,STUDIO_TEXTURE_NAMES} from './phase13-studio-textures.js';
 import {loadStudioKTX2} from './phase13-ktx2.js';
 import {chooseStudioTextureResolution,textureMipBytes,textureAnisotropy} from './phase18-texture-policy.js';
+import {preloadOfflineFurniture,offlineFurnitureStatus,clearOfflineFurniture} from './phase18-offline-furniture.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {auditFurniture} from './phase14abc-integration.js';
 import {createPhase15Integration} from './phase15-integration.js';
@@ -168,7 +169,7 @@ if(phase18Diag)phase18Diag.bindRuntime(()=>{
  const x=camera.position.x+state.origin.x,z=camera.position.z+state.origin.z;
  const floor=state.mode==='walk'?(state.footY>=2.5?'first':'ground'):state.floor;
  const room=state.mode==='walk'?state.stage1RoomAudit?.plan?.preliminarySourceCrosswalk?.entries.find(e=>e.level===floor&&e.provisionalIfcXZVertices?.length&&insidePolygon([x,z],e.provisionalIfcXZVertices)):null;
- return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,texturePolicy:phase18TextureStatus(),canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
+ return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,texturePolicy:phase18TextureStatus(),offlineFurniture:offlineFurnitureStatus(),canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
 },()=>estimateSceneResources(scene,state.meshes));
 function toast(message){
  $('toast').textContent=message;$('toast').classList.add('show');
@@ -1055,7 +1056,11 @@ async function begin(){
   determineOrigin(manifest);
   $('elementTotal').textContent=Object.keys(map).length.toLocaleString();
   progress(7,'Read real IFC element index');
-  await syncNewLayers(manifest);
+  if(qaPage&&new URLSearchParams(location.search).has('offlineFurniture')){
+   const report=await preloadOfflineFurniture({assetURL,ids:['curved-dining-chair','sculptural-accent-chair','sculptural-dining-table','rounded-coffee-table','balcony-chair','balcony-wire-table','decorative-vase','curved-sofa','rest-chaise'],maxBytes:2000000});
+   phase18Diag?.mark('offline-furniture-preload',report);
+  }
+  try{await syncNewLayers(manifest);}finally{clearOfflineFurniture();}
   // GitHub Pages deployments are immutable. Do not poll the source
   // manifest every 35 seconds in normal production visitor sessions.
   if(!publicPreview||qaPage)
@@ -2454,6 +2459,7 @@ if(isLocalQA){
   phase14abcAudit:()=>({furniture:auditFurniture({dining:state.dining?.root,sitting:state.stage4LivingDining?.groups['G-SITTING'],family:state.stage4LivingDining?.groups['F-FAMILY'],sourceRepositioned:state.movedSofa?.root,study:state.stage5BedroomsStudy?.groups['F-READING'],balconies:state.stage7StairsBalconiesLighting?.balconyGroup,kitchen:state.stage3Kitchen?.root},state.meshes),sofas:state.movedSofa?.summary?.sofaReplacements??[],unresolvedSofas:state.movedSofa?.summary?.unresolvedSofas??[],floor:state.stage2SurfaceSystem?.summary(),dining:state.stage4LivingDining?.status()?.diningOrientation,balcony:state.stage7StairsBalconiesLighting?.status()?.seatingOrientation}),
   phase18DeviceStatus,
   phase18TextureStatus,
+  phase18OfflineFurnitureStatus:offlineFurnitureStatus,
   phase13Status:()=>({loader:phase13Assets.status(),manifest:state.sourceManifest?.phase13??null,textures:phase13Textures,sourceLayers:state.layers.size}),
   stage9PerformanceStatus:()=>{
    const resources=performance.getEntriesByType('resource');
