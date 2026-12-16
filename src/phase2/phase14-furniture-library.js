@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {getOfflineFurniture} from './phase18-offline-furniture.js';
 
 // Original procedural models, authored for AutoMinds Spaces. Dimensions
 // are design proposals in metres, not surveyed product specifications.
@@ -72,27 +73,31 @@ export function fitFurnitureEnvelope(root,min,max){
  root.updateMatrixWorld(true);return root;
 }
 export function createFurnitureAsset(id,{detail='high',materials}={}){
- const spec=FURNITURE_CATALOG[id];if(!spec||!['high','low'].includes(detail))throw Error('Unknown furniture asset or detail');
- const m=materials??createFurnitureMaterials(),g=new THREE.Group();
+ const spec=FURNITURE_CATALOG[id];if(!spec||!['high','medium','low','ultra'].includes(detail))throw Error('Unknown furniture asset or detail');
+ const m=materials??createFurnitureMaterials();
+ const offline=getOfflineFurniture(id,detail,m);if(offline)return offline;
+ const g=new THREE.Group();
  g.name='PHASE14_'+id.toUpperCase().replaceAll('-','_');
  g.userData={assetId:id,detail,originalDesign:true,briefPages:spec.pages,clientApproved:false,visualConceptOnly:true};
- const high=detail==='high',round=high?3:1,radial=high?32:12;
+ const high=detail==='high',medium=detail==='medium',ultra=detail==='ultra';
+ const tess=(h,m,l,u)=>high?h:medium?m:ultra?u:l;
+ const round=tess(3,2,1,1),radial=tess(32,24,12,8);
  function add(tag,geo,mat,x,y,z,rx=0,ry=0,rz=0){
   const o=new THREE.Mesh(geo,mat);o.name=tag;o.position.set(x,y,z);o.rotation.set(rx,ry,rz);
   o.userData={furnitureAsset:id,component:tag,visualConceptOnly:true};g.add(o);return o;
  }
- const box=(tag,w,h,d,r,mat,x,y,z)=>add(tag,new RoundedBoxGeometry(w,h,d,round,Math.min(r,w/2,h/2,d/2)),mat,x,y,z);
+ const box=(tag,w,h,d,r,mat,x,y,z)=>add(tag,ultra?new THREE.BoxGeometry(w,h,d):new RoundedBoxGeometry(w,h,d,round,Math.min(r,w/2,h/2,d/2)),mat,x,y,z);
  const cyl=(tag,r1,r2,h,mat,x,y,z)=>add(tag,new THREE.CylinderGeometry(r1,r2,h,radial),mat,x,y,z);
  function curveTube(tag,points,r,mat){
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-  return add(tag,new THREE.TubeGeometry(curve,high?24:8,r,high?6:3,false),mat,0,0,0);
+  return add(tag,new THREE.TubeGeometry(curve,tess(24,16,8,4),r,tess(6,5,3,3),false),mat,0,0,0);
  }
  function shell(tag,width,depth,y,height,thickness,mat){
   // Sweep a padded U-shaped back and arms as a continuous curved shell.
-  const points=[],n=high?36:12;
+  const points=[],n=tess(36,24,12,8);
   for(let i=0;i<=n;i++){const a=Math.PI*i/n;points.push(new THREE.Vector3(Math.cos(a)*width/2,y,Math.sin(a)*depth));}
   const path=new THREE.CatmullRomCurve3(points);
-  const seg=high?48:16,ring=high?12:6,pos=[],uv=[],idx=[];
+  const seg=tess(48,32,16,8),ring=tess(12,8,6,4),pos=[],uv=[],idx=[];
   for(let i=0;i<=seg;i++){
    const p=path.getPointAt(i/seg),t=path.getTangentAt(i/seg),out=new THREE.Vector3(-t.z,0,t.x).normalize();
    for(let j=0;j<=ring;j++){
@@ -110,7 +115,7 @@ export function createFurnitureAsset(id,{detail='high',materials}={}){
  // Geometry carries the ribs rather than floating tubes; lower detail keeps
  // the same overall silhouette with fewer samples.
  function barrelShell(w,d,mat){
-  const steps=high?192:48,ring=high?16:8,pos=[],uv=[],idx=[];
+  const steps=tess(192,96,48,24),ring=tess(16,12,8,6),pos=[],uv=[],idx=[];
   for(let i=0;i<=steps;i++){
    const a=Math.PI*i/steps,top=.70+.24*Math.sin(a),x=Math.cos(a)*(w/2-.055),z=-.25+d*.83*Math.sin(a);
    const normal=new THREE.Vector3(Math.cos(a),0,Math.sin(a)).normalize();
@@ -129,7 +134,7 @@ export function createFurnitureAsset(id,{detail='high',materials}={}){
   add('floor-hugging-vertically-ribbed-barrel-shell',geo,mat,0,0,0);
  }
  function flutedPedestal(tag,x,z,h,r,mat,elongated=false){
-  const n=high?96:24,rows=high?24:10,pos=[],uv=[],idx=[];
+  const n=tess(96,48,24,12),rows=tess(24,16,10,6),pos=[],uv=[],idx=[];
   for(let j=0;j<=rows;j++){
    const t=j/rows,base=elongated?.82+.18*Math.cos(t*Math.PI):.53+.47*Math.pow(Math.abs(Math.cos(Math.PI*t)),1.2);
    for(let i=0;i<=n;i++){
@@ -145,14 +150,14 @@ export function createFurnitureAsset(id,{detail='high',materials}={}){
  }
  function ovalTop(tag,w,h,d,mat,x,y,z){
   const shape=new THREE.Shape();shape.absellipse(0,0,w/2-h*.12,d/2-h*.12,0,2*Math.PI,false);
-  const geo=new THREE.ExtrudeGeometry(shape,{depth:h*.65,bevelEnabled:true,bevelSegments:high?3:1,steps:1,bevelSize:h*.12,bevelThickness:h*.175,curveSegments:high?24:8});
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:h*.65,bevelEnabled:true,bevelSegments:round,steps:1,bevelSize:h*.12,bevelThickness:h*.175,curveSegments:tess(24,16,8,4)});
   geo.rotateX(-Math.PI/2);geo.translate(0,-h*.325,0);return add(tag,geo,mat,x,y,z);
  }
  function feet(w,d,y=.095){for(const x of [-w,w])for(const z of [-d,d])cyl('tapered-timber-foot',.022,.032,y*2,m.timber,x,y,z);}
  function upholstery(w,d,h,mat){box('upholstered-plinth',w,.20,d,.09,mat,0,.23,0);
   box('deep-loose-seat-cushion',w-.09,.18,d-.10,.085,m.cream,0,.43,-.025);
   shell('continuous-curved-upholstered-shell',w-.13,d*.43,.72,h,.15,mat);
-  if(high){curveTube('tailored-seat-piping',[[-w*.40,.44,-d*.42],[0,.44,-d*.44],[w*.40,.44,-d*.42]],.005,m.taupe);}
+  if(high||medium){curveTube('tailored-seat-piping',[[-w*.40,.44,-d*.42],[0,.44,-d*.44],[w*.40,.44,-d*.42]],.005,m.taupe);}
  }
  function pedestal(x,z,h,r){const p=[new THREE.Vector2(0,0),new THREE.Vector2(r*.88,0),new THREE.Vector2(r,h*.08),new THREE.Vector2(r*.52,h*.45),new THREE.Vector2(r*.43,h*.62),new THREE.Vector2(r*.72,h*.98),new THREE.Vector2(0,h)];add('sculptural-pedestal',new THREE.LatheGeometry(p,radial),m.walnut,x,0,z);}
  switch(id){
@@ -193,8 +198,8 @@ export function createFurnitureAsset(id,{detail='high',materials}={}){
   for(const side of [-1,1]){
    const x=side*.27;
    curveTube('slender-weather-resistant-frame',[[x,.02,-.27],[x,.44,-.25],[x,.61,-.19],[x,.72,.19],[x,.85,.25],[x,.02,.27]],.014,m.steel);
-   for(let i=0;i<(high?11:5);i++){
-    const z=-.17+i*.034*(high?1:2);curveTube('open-woven-side-cord',[[x,.44,z],[x,.55,z],[x,.64,z+.025]],.0035,m.ivory);
+   for(let i=0;i<tess(11,8,5,3);i++){
+    const z=-.17+i*.034*(high?1:medium?10/7:ultra?5:2);curveTube('open-woven-side-cord',[[x,.44,z],[x,.55,z],[x,.64,z+.025]],.0035,m.ivory);
    }
   }
   box('outdoor-seat-cushion',.49,.095,.53,.043,m.ivory,0,.46,0);
@@ -228,7 +233,7 @@ export function createFurnitureAsset(id,{detail='high',materials}={}){
   for(const x of [-.45,.45])box('twin-upholstered-headboard-panel',.89,1.20,.16,.075,m.taupe,x,.60,.97);
   box('draped-duvet',1.72,.12,1.42,.055,m.cream,0,.57,-.20);
   for(const x of [-.42,.42])box('pillow',.69,.15,.43,.07,m.cream,x,.60,.62);
-  if(high){for(let i=0;i<5;i++)curveTube('duvet-seam',[[-.78,.625,-.84+i*.10],[0,.645,-.82+i*.10],[.78,.625,-.84+i*.10]],.004,m.ivory);}
+  if(high||medium){for(let i=0;i<5;i++)curveTube('duvet-seam',[[-.78,.625,-.84+i*.10],[0,.645,-.82+i*.10],[.78,.625,-.84+i*.10]],.004,m.ivory);}
   box('folded-bed-throw',1.7,.055,.36,.025,m.textile,0,.65,-.57);break;
  case 'storage-ottoman':
   cyl('concealed-recessed-base',.235,.235,.035,m.walnut,0,.02,0);
@@ -300,8 +305,8 @@ export function createFurnitureAsset(id,{detail='high',materials}={}){
   break;}
  case 'balcony-wire-table':
   cyl('round-dark-outdoor-top',.325,.325,.045,m.charcoal,0,.6975,0);
-  for(const y of [.04,.65]){const r=y<.1?.25:.12;add('cage-support-ring',new THREE.TorusGeometry(r,.011,high?8:4,radial),m.charcoal,0,y,0,Math.PI/2);}
-  for(let i=0;i<(high?32:12);i++){const a=i*2*Math.PI/(high?32:12);curveTube('slender-cage-wire',[[.25*Math.cos(a),.04,.25*Math.sin(a)],[.17*Math.cos(a),.34,.17*Math.sin(a)],[.12*Math.cos(a),.65,.12*Math.sin(a)]],.0045,m.charcoal);}break;
+  for(const y of [.04,.65]){const r=y<.1?.25:.12;add('cage-support-ring',new THREE.TorusGeometry(r,.011,tess(8,6,4,3),radial),m.charcoal,0,y,0,Math.PI/2);}
+  for(let i=0;i<tess(32,20,12,8);i++){const a=i*2*Math.PI/tess(32,20,12,8);curveTube('slender-cage-wire',[[.25*Math.cos(a),.04,.25*Math.sin(a)],[.17*Math.cos(a),.34,.17*Math.sin(a)],[.12*Math.cos(a),.65,.12*Math.sin(a)]],.0045,m.charcoal);}break;
  case 'concealed-appliance-tower':
   box('full-height-integrated-carcass',.65,2.3,.65,.012,m.timber,0,1.15,0);
   box('concealed-fridge-upper-door',.60,1.25,.035,.007,m.ivory,0,1.64,-.333);
@@ -334,17 +339,17 @@ export function createFurnitureAsset(id,{detail='high',materials}={}){
  case 'wall-sconce':
   {const o=cyl('bronze-wall-rosette',.065,.065,.024,m.bronze,0,.22,.09);o.rotation.x=Math.PI/2;}
   curveTube('curved-sconce-arm',[[0,.09,.08],[0,.34,.07],[0,.39,-.03],[0,.29,-.09]],.012,m.bronze);
-  add('opal-diffuser',new THREE.SphereGeometry(.09,radial,high?16:6),m.cream,0,.20,-.09);break;
+  add('opal-diffuser',new THREE.SphereGeometry(.09,radial,tess(16,12,6,4)),m.cream,0,.20,-.09);break;
  case 'full-height-curtain-panel':{
   // Actual pleated cloth surface, not a rectangular slab.
-  const n=high?120:32,rows=high?32:8,pos=[],uv=[],idx=[];
+  const n=tess(120,64,32,24),rows=tess(32,16,8,4),pos=[],uv=[],idx=[];
   for(let y=0;y<=rows;y++)for(let x=0;x<=n;x++){const u=x/n,v=y/rows;pos.push((u-.5)*1.25,2.65*v,.055*Math.sin(u*Math.PI*20)*(1-.18*v));uv.push(u,v);}
   for(let y=0;y<rows;y++)for(let x=0;x<n;x++){const a=y*(n+1)+x,b=a+n+1;idx.push(a,a+1,b,b,a+1,b+1);}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
   const mat=m.ivory.clone();mat.side=THREE.DoubleSide;add('continuous-pleated-fabric',geo,mat,0,0,0);break;}
  case 'contour-area-rug':
   box('low-profile-ivory-rug',2.8,.019,2,.009,m.ivory,0,.0095,0);
-  for(let i=0;i<(high?20:7);i++){const t=i/(high?19:6),points=[];for(let j=0;j<=12;j++){const x=-1.32+2.64*j/12;points.push([x,.020,-.87+1.74*t+.05*Math.sin(x*3+t*6)]);}curveTube('woven-contour-detail',points,.0018,m.cream);}break;
+  for(let i=0;i<tess(20,12,7,3);i++){const t=i/(tess(20,12,7,3)-1),points=[];for(let j=0;j<=12;j++){const x=-1.32+2.64*j/12;points.push([x,.020,-.87+1.74*t+.05*Math.sin(x*3+t*6)]);}curveTube('woven-contour-detail',points,.0018,m.cream);}break;
  case 'decorative-vase':
   add('hollow-sculptural-vase',new THREE.LatheGeometry([new THREE.Vector2(0,0),new THREE.Vector2(.09,0),new THREE.Vector2(.12,.20),new THREE.Vector2(.08,.40),new THREE.Vector2(.042,.55),new THREE.Vector2(.034,.55),new THREE.Vector2(.034,.50),new THREE.Vector2(.07,.18),new THREE.Vector2(0,.03)],radial),m.ceramic,0,0,0);break;
  case 'shower-set':

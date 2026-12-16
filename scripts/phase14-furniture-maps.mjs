@@ -1,8 +1,9 @@
 import {deflateSync} from 'node:zlib';
 const crc=(b)=>{let c=0xffffffff;for(const x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};
 function chunk(type,bytes){const t=Buffer.from(type),n=Buffer.alloc(4),c=Buffer.alloc(4);n.writeUInt32BE(bytes.length);c.writeUInt32BE(crc(Buffer.concat([t,bytes])));return Buffer.concat([n,t,bytes,c]);}
-function mapPng(kind){
- const n=128,rows=Buffer.alloc(n*(1+n*3));
+export function mapPng(kind,n=128){
+ if(!['wood','stone','cloth'].includes(kind)||![32,64,128].includes(n))throw Error('Invalid furniture map request');
+ const rows=Buffer.alloc(n*(1+n*3));
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
   const u=x/n,v=y/n;
   const pattern=kind==='wood'? .50+.25*Math.sin(2*Math.PI*(u*10+.18*Math.sin(v*2*Math.PI)+.05*Math.sin(v*6*Math.PI)))+.15*Math.cos(2*Math.PI*u*31):

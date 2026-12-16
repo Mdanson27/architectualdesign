@@ -4,6 +4,8 @@ import path from 'node:path';
 import {
  STAGE9_QA_POLICY,productionPixelRatio,summarizeStage9Engineering
 } from '../src/phase2/stage9-quality-policy.js';
+import {createAdaptiveGraphics,graphicsPixelRatio} from '../src/phase2/phase12-adaptive-graphics.js';
+import {limitDevicePixelRatio} from '../src/phase2/phase18-device-capabilities.js';
 
 const root=process.cwd();
 const read=p=>JSON.parse(fs.readFileSync(path.join(root,p),'utf8'));
@@ -79,9 +81,26 @@ assert(glbBytes<=policy.glbBudgetBytes,
 assert(largest<=policy.largestGlbBudgetBytes,
  'Oversized individual GLB: '+largest);
 const build=get('src/phase2/actual-house.js');
-assert(build.includes('phase12Graphics.pixelRatio(window.devicePixelRatio||1,window.innerWidth,window.innerHeight)'));
+// Phase 18 routes startup and resize through the hardware-clamped adaptive
+// policy. Verify the same desktop/mobile DPR bounds plus real GPU limits.
+assert(build.includes('renderer.setPixelRatio(phase18PixelRatio(window.devicePixelRatio||1,window.innerWidth,window.innerHeight))'));
+assert(build.includes('limitDevicePixelRatio(phase12Graphics.pixelRatio(dpr,w,h),w,h,phase18Gpu)'));
 assert(build.includes('productionPixelRatio(devicePixelRatio||1,width)'));
-assert(build.includes('if(document.hidden)return;'));
+assert(build.includes(':phase18PixelRatio(devicePixelRatio||1,width,height)'));
+assert(build.includes('if(document.hidden||phase18ContextLost){phase12Graphics.suspend();'));
+const hardware={maxTextureSize:4096,maxRenderbufferSize:4096,maxViewportDimensions:[4096,4096]};
+for(const [w,h,dpr] of [[390,844,3],[1280,800,2],[7680,4320,3]]){
+ for(let level=0;level<=2;level++){
+  const adaptive=createAdaptiveGraphics({initialLevel:level});
+  const ratio=limitDevicePixelRatio(adaptive.pixelRatio(dpr,w,h),w,h,hardware);
+  assert(ratio>0&&ratio<=productionPixelRatio(dpr,w));
+  assert(ratio*w<=4096&&ratio*h<=4096);
+  assert.equal(adaptive.pixelRatio(dpr,w,h),graphicsPixelRatio(dpr,w,h,level));
+ }
+}
+const hiddenQuality=createAdaptiveGraphics({initialLevel:1});
+hiddenQuality.tick(100);hiddenQuality.suspend();hiddenQuality.tick(100000);
+assert.equal(hiddenQuality.status().frames,0,'Hidden interval must not enter adaptive frame samples');
 assert(build.includes('if(!publicPreview||qaPage)'));
 assert(build.includes('stage9PerformanceStatus:()=>'));
 assert(!build.includes('state.stage9Enabled'),'Stage 9 is NOT a visitor preview toggle');

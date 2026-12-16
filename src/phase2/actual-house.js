@@ -5,6 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import './actual-house.css';
+import {installImmersiveSidebar} from './phase18-immersive-sidebar.js';
+import {createPhase18Diagnostics,estimateSceneResources} from './phase18-diagnostics.js';
+import {readDeviceHints,readGraphicsCapabilities,classifyDevice,limitDevicePixelRatio} from './phase18-device-capabilities.js';
 import {createBedroomInstallation} from './phase16-bedrooms.js';
 import {insidePolygon} from './stage1-plan-crosswalk.js';
 import {BEDROOMS,MASTER_BATH} from './phase16-plan.js';
@@ -38,10 +41,20 @@ import {createAdaptiveGraphics,graphicsPixelRatio} from './phase12-adaptive-grap
 import {createCompressedAssetLoader} from './phase13-compressed-assets.js';
 import {drawStudioTexture,STUDIO_TEXTURE_NAMES} from './phase13-studio-textures.js';
 import {loadStudioKTX2} from './phase13-ktx2.js';
+import {chooseStudioTextureResolution,textureMipBytes,textureAnisotropy} from './phase18-texture-policy.js';
+import {preloadOfflineFurniture,offlineFurnitureStatus,clearOfflineFurniture} from './phase18-offline-furniture.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {auditFurniture} from './phase14abc-integration.js';
 import {createPhase15Integration} from './phase15-integration.js';
 import {createPhase10Renderer,createPhase10SpatialIndex} from './phase10-render-optimizer.js';
+import {createLightweightMaterials} from './phase18-lightweight-materials.js';
+import {createVisibilityPass,roomVisibilityContext} from './phase18-visibility.js';
+import {createCollisionRaycaster} from './phase18-collision.js';
+import {createFrameScheduler} from './phase18-frame-scheduler.js';
+import {createGraphicsModes,installGraphicsModeControls} from './phase18-graphics-modes.js';
+import {STAGE1_PLAN_SKETCHES,polygonBounds} from './stage1-plan-crosswalk.js';
+import {FACE_NAMES,MAX_IMAGE_EDGE} from './phase18-panorama-policy.js';
+import {createReliableRequests,createRecoveryPolicy} from './phase18-recovery.js';
 import {createPhase11Residency,loadLayersInOrder,loadingConcurrency} from './phase11-residency.js';
 import {createPlanCirculationCorrections} from './plan-circulation.js';
 import {implementOpenPlanMaidAccess,createMainEntranceWallFinish} from './open-plan-access.js';
@@ -57,6 +70,15 @@ const assetURL = file => import.meta.env.BASE_URL + String(file).replace(/^\/+/,
 const publicPreview = import.meta.env.VITE_PUBLIC_PREVIEW === 'true';
 const qaPage=new URLSearchParams(location.search).has('qa')&&
  (location.hostname==='localhost'||location.hostname==='127.0.0.1');
+const phase18RecoveryEnabled=qaPage&&new URLSearchParams(location.search).has('recovery');
+const phase18StartupQA=qaPage&&new URLSearchParams(location.search).has('startup');
+const phase1820Probe=qaPage&&new URLSearchParams(location.search).has('startupProbe');
+const phase1820Stages=[];
+function mark1820(stage,extra={}){if(phase1820Probe){phase1820Stages.push({stage,ms:performance.now(),...extra});console.info('[Phase 18.20]',stage,JSON.stringify(extra));}}
+const phase18Recovery=phase18RecoveryEnabled?createRecoveryPolicy():null;
+const phase18LoadAbort=new AbortController();
+const phase18Requests=phase18RecoveryEnabled?createReliableRequests({onStatus:s=>{if($('progressLabel'))$('progressLabel').textContent='Connection interrupted · retry '+s.attempt+' of 3';}}):null;
+const phase18Diag=createPhase18Diagnostics({enabled:qaPage&&new URLSearchParams(location.search).has('diagnostics')});
 if(publicPreview&&!qaPage)document.documentElement.classList.add('production-design');
 if(publicPreview){
  // Private plans and client render references are intentionally excluded from the public site.
@@ -74,16 +96,41 @@ const refs = [
  ['R12','First-Floor Bedroom 3 Sleeping'],['R13','Bedroom 3 Dressing Retreat'],
  ['R14','Study Room Area']
 ];
-const phase12Graphics=createAdaptiveGraphics({deviceMemory:navigator.deviceMemory});
-let phase12ReferenceCapture=false;
-const renderer = new THREE.WebGLRenderer({
- antialias:true,
- powerPreference:'high-performance',
- // Allow deterministic original WebGL canvas captures in local QA only.
- preserveDrawingBuffer:qaPage,
- alpha:false
-});
-renderer.setPixelRatio(phase12Graphics.pixelRatio(window.devicePixelRatio||1,window.innerWidth,window.innerHeight));
+let phase18Hints=readDeviceHints(window),phase18Gpu=null;
+let phase18Device=classifyDevice(phase18Hints),phase18ContextLost=false,phase18ContextLosses=0;
+let phase12ReferenceCapture=qaPage&&(new URLSearchParams(location.search).has('panoramaCapture')||phase1820Probe);
+const phase18ModesEnabled=qaPage&&new URLSearchParams(location.search).has('graphics');
+let phase18ModesUI=null,lastModeSample=null,lastModeLevel=null;
+phase18Diag?.mark('renderer-create-start',{device:phase18Device});
+let renderer;
+try{
+ renderer=new THREE.WebGLRenderer({
+  ...phase18Device.rendererOptions,
+  // Retain deterministic legacy reference captures in localhost QA only.
+  ...(qaPage?{antialias:!new URLSearchParams(location.search).has('panoramaCapture'),powerPreference:'high-performance'}:{}),
+  preserveDrawingBuffer:qaPage,alpha:false
+ });
+}catch(e){
+ phase18Gpu=readGraphicsCapabilities(null);phase18Device=classifyDevice(phase18Hints,phase18Gpu);
+ phase18Diag?.mark('renderer-unavailable',{device:phase18Device});
+ fatal('Interactive 3D is unavailable on this browser or device. WebGL 2 is required. The lightweight non-3D viewer is not yet available.');
+ throw e;
+}
+phase18Gpu=readGraphicsCapabilities(renderer.getContext());
+phase18Device=classifyDevice(phase18Hints,phase18Gpu);
+const phase12Graphics=createAdaptiveGraphics({initialLevel:phase18Device.initialLevel});
+let graphicsStorage=null;try{graphicsStorage=window.localStorage;}catch{}
+const phase18Modes=phase18ModesEnabled?createGraphicsModes({storage:graphicsStorage,device:()=>phase18Device,autoLevel:()=>phase12Graphics.status().level,onChange:()=>{phase18ModesUI?.update();wakeScheduledFrame();}}):null;
+function resetModeTiming(){lastModeSample=null;phase18Modes?.suspend();}
+function phase18PixelRatio(dpr,w,h){return phase18Modes?phase18Modes.pixelRatio(dpr,w,h,phase18Gpu):limitDevicePixelRatio(phase12Graphics.pixelRatio(dpr,w,h),w,h,phase18Gpu);}
+function phase18DeviceStatus(){return {hints:phase18Hints,gpu:phase18Gpu,classification:phase18Device,contextLost:phase18ContextLost,contextLosses:phase18ContextLosses,graphics:phase12Graphics.status(),viewMode:phase18Modes?.status()??null,recovery:phase18Recovery?.status()??null,network:phase18Requests?.status()??null};}
+renderer.domElement.addEventListener('webglcontextlost',()=>{phase18ContextLost=true;phase18ContextLosses++;if(phase18Recovery){const recovery=phase18Recovery.lost();if(recovery.state==='reload-required'){phase18LoadAbort.abort();phase18Requests.cancelAll();fatal('Repeated graphics context loss. Reload the viewer to try again.');}else toast('Graphics paused. Waiting for the browser to restore the rendering context.');}resetModeTiming();phase12Graphics.resetConservative();phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{phase18Gpu=readGraphicsCapabilities(renderer.getContext());phase18Device=classifyDevice(phase18Hints,phase18Gpu);const recovery=phase18Recovery?.restored();phase18ContextLost=recovery?.state==='reload-required';phase12Graphics.resetConservative();phase18Modes?.recover('webgl-context-restored');phase18ModesUI?.update();if(phase18Recovery&&!phase18ContextLost)toast('Graphics restored using conservative rendering settings.');});
+const phase18Connection=navigator.connection??navigator.mozConnection??navigator.webkitConnection;
+phase18Connection?.addEventListener?.('change',()=>{const wasWeak=phase18Device.weakNetwork;phase18Hints=readDeviceHints(window);phase18Device=classifyDevice(phase18Hints,phase18Gpu);if(!wasWeak&&phase18Device.weakNetwork)phase12Graphics.resetConservative();phase18ModesUI?.update();});
+phase18Diag?.bindCanvas(renderer.domElement);
+phase18Diag?.mark('renderer-created',{device:phase18DeviceStatus()});
+renderer.setPixelRatio(phase18PixelRatio(window.devicePixelRatio||1,window.innerWidth,window.innerHeight));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -117,7 +164,7 @@ const raycaster=new THREE.Raycaster();
 const downcaster=new THREE.Raycaster();
 const clock=new THREE.Clock();
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const phase13Assets=createCompressedAssetLoader({loader,assetURL});
+const phase13Assets=createCompressedAssetLoader({loader,assetURL,reliable:phase18Requests});
 const keys={};
 const world=new THREE.Vector3();
 const state={
@@ -135,9 +182,21 @@ const state={
  nextLayerIndex:0,totalLayers:0,loadedLayers:0,visibleMeshes:0
 };
 let toastTimer=null,lastMapUpdate=0,lastHudUpdate=0;
-let phase10Renderer=null;
+let phase10Renderer=null,phase18Visibility=null,phase18Collision=null,phase18Scheduler=null,phase1820BatchOptions=null;
+const phase18SchedulingEnabled=phase18ModesEnabled||qaPage&&new URLSearchParams(location.search).has('scheduling');
+function wakeScheduledFrame(){phase18Scheduler?.invalidate();}
+function syncScheduledPause(){phase18Scheduler?.setPaused(document.hidden||phase18ContextLost||!state.initialReady);}
+const phase18CollisionEnabled=qaPage&&new URLSearchParams(location.search).has('collision');
+const phase18VisibilityEnabled=qaPage&&new URLSearchParams(location.search).has('visibility');
 let phase11Loading=null,layerSync=null,phase11QAClockOffset=0;
 const phase10Indexes=new Map();
+if(phase18Diag)phase18Diag.bindRuntime(()=>{
+ const graphics=phase12Graphics.status(),batch=phase10Renderer?.status()??null;
+ const x=camera.position.x+state.origin.x,z=camera.position.z+state.origin.z;
+ const floor=state.mode==='walk'?(state.footY>=2.5?'first':'ground'):state.floor;
+ const room=state.mode==='walk'?state.stage1RoomAudit?.plan?.preliminarySourceCrosswalk?.entries.find(e=>e.level===floor&&e.provisionalIfcXZVertices?.length&&insidePolygon([x,z],e.provisionalIfcXZVertices)):null;
+ return {graphics,deviceCapabilities:phase18DeviceStatus(),floor,room:room?.id??null,roomLocationProvisional:true,mode:state.mode,night:state.night,loadedLayers:[...state.layers.keys()],expectedLayers:state.totalLayers,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webglGeometryCount:renderer.info.memory.geometries,webglTextureCount:renderer.info.memory.textures,webglVersion:renderer.getContext().getParameter(renderer.getContext().VERSION),batch,assetLoader:phase13Assets.status(),assetCacheBytes:null,roomPackages:null,textureLoader:phase13Textures,texturePolicy:phase18TextureStatus(),offlineFurniture:offlineFurnitureStatus(),visibility:phase18Visibility?.status()??null,collisionIndex:phase18Collision?.status()??null,frameScheduler:phase18Scheduler?.status()??null,canvas:{width:renderer.domElement.width,height:renderer.domElement.height,dpr:renderer.getPixelRatio()}};
+},()=>estimateSceneResources(scene,state.meshes));
 function toast(message){
  $('toast').textContent=message;$('toast').classList.add('show');
  clearTimeout(toastTimer);
@@ -153,15 +212,19 @@ function fatal(message){
  $('loading').classList.add('hidden');
  $('intro').classList.add('hidden');
  $('error').classList.remove('hidden');
+ if(phase18RecoveryEnabled){const label=document.createElement('p');label.id='phase18RecoveryNotice';label.textContent='Reload to retry. The 360° image gallery is not available until model captures are complete.';if(!$('phase18RecoveryNotice'))$('error').append(label);}
 }
+const defaultStudioResolution=chooseStudioTextureResolution({device:phase18Device,hints:phase18Hints,gpu:phase18Gpu,qaPage:qaPage&&!phase18ModesEnabled});
+const phase18TextureResolution=phase18Modes?.startupTexture(defaultStudioResolution,phase18Gpu)??defaultStudioResolution;
 function texture(type){
- const c=drawStudioTexture(type);
+ const c=drawStudioTexture(type,phase18TextureResolution);
  const t=new THREE.CanvasTexture(c);
- t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;
+ t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=textureAnisotropy(phase18TextureResolution,renderer.capabilities.getMaxAnisotropy());
  return t;
 }
 const maps={plaster:texture('plaster'),marble:texture('marble'),wood:texture('wood'),ash:texture('ash'),caramel:texture('caramel'),stone:texture('stone')};
-let phase13Textures={available:false,decoded:0,applied:0,fallbacks:0,textures:[]};
+let phase13Textures={available:false,decoded:0,applied:0,fallbacks:0,textures:[],resolution:phase18TextureResolution};
+function phase18TextureStatus(){return {resolution:phase18TextureResolution,sharedStudioMaps:Object.keys(maps).length,rgba8MipEquivalentBytes:Object.keys(maps).length*textureMipBytes(phase18TextureResolution,phase18TextureResolution),baselineRgba8MipEquivalentBytes:Object.keys(maps).length*textureMipBytes(512,512),actualGpuBytes:null,compressed:phase13Textures};}
 function material(color,roughness=.7,metalness=0,map=null,extra={}){
  return new THREE.MeshStandardMaterial({color,roughness,metalness,map,side:THREE.DoubleSide,...extra});
 }
@@ -289,6 +352,7 @@ function layerIsVisible(layer){
  return true;
 }
 function refreshVisibility(){
+ wakeScheduledFrame();
  state.claraRooms?.update(state.floor,state.mode==='walk',state.showFurniture);
  let count=0;
  for(const {group,meta} of state.layers.values()){
@@ -448,10 +512,11 @@ async function addSourceLayer(layer,gltf){
  group.updateMatrixWorld(true);
  state.layers.set(layer.name,{group,meta:layer});
  let count=0;
- group.traverse(o=>{
-  if(!o.isMesh)return;
+ const work=[];group.traverse(o=>{if(o.isMesh)work.push(o);});
+ for(const o of work){
   annotateMesh(o,layer);count++;
- });
+  if(phase18StartupQA&&!state.initialReady){o.visible=visibleSourceRecord(state.meshes.at(-1));if(count%8===0)await new Promise(resolve=>setTimeout(resolve,0));}
+ }
  group.visible=layerIsVisible(layer);
  state.loadedLayers++;
  return count;
@@ -902,15 +967,14 @@ function applyFloorSelection(choice){
 }
 function syncNewLayers(initialManifest){
  if(layerSync)return layerSync;
- layerSync=syncSourceLayers(initialManifest).finally(()=>{layerSync=null;});
+ layerSync=syncSourceLayers(initialManifest).finally(()=>{layerSync=null;syncScheduledPause();wakeScheduledFrame();});
  return layerSync;
 }
 async function syncSourceLayers(initialManifest){
  let manifest=initialManifest;
  if(!manifest){
-  const res=await fetch(assetURL('/ifc/house/manifest.json')+'?cache='+Date.now(),{cache:'no-store'});
-  if(!res.ok)throw new Error('Cannot fetch source geometry manifest ('+res.status+').');
-  manifest=await res.json();
+  if(phase18Requests)manifest=await phase18Requests.json(assetURL('/ifc/house/manifest.json'),{cache:'no-cache',limit:2*1024*1024,signal:phase18LoadAbort.signal});
+  else{const res=await fetch(assetURL('/ifc/house/manifest.json')+'?cache='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('Cannot fetch source geometry manifest ('+res.status+').');manifest=await res.json();}
  }
  state.sourceManifest=manifest;
  const entries=manifest.layers.filter(x=>x.glb && x.bounds)
@@ -925,33 +989,56 @@ async function syncSourceLayers(initialManifest){
   return;
  }
  phase11Loading=await loadLayersInOrder(newEntries,{
-  concurrency:loadingConcurrency(navigator.deviceMemory),
-  load:layer=>phase13Assets.load(layer),
+  concurrency:phase18Device.loadingConcurrency,
+  load:layer=>{
+   if(!phase18Diag?.active)return phase13Assets.load(layer,phase18RecoveryEnabled?phase18LoadAbort.signal:undefined);
+   phase18Diag.startLayer(layer.name);
+   return phase13Assets.load(layer,phase18RecoveryEnabled?phase18LoadAbort.signal:undefined).then(value=>{phase18Diag.finishLayer(layer.name,true);return value;},err=>{phase18Diag.finishLayer(layer.name,false);throw err;});
+  },
   attach:async(layer,gltf)=>{
+   if(phase18RecoveryEnabled&&phase18LoadAbort.signal.aborted){const geometries=new Set(),materials=new Set();gltf.scene?.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)materials.add(m);});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();throw new DOMException('Aborted','AbortError');}
    const elements=await addSourceLayer(layer,gltf);
+   if(phase18Diag?.active)phase18Diag.mark('layer-attached',{id:layer.name,elements});
    // Hold introduction until all structural and furnishing files have loaded.
    // The earlier 3-layer trigger framed the camera before surrounding walls arrived.
    let numerator=state.layers.size,denominator=state.totalLayers;
    progress((numerator/Math.max(1,denominator))*100,
       numerator+'/'+denominator+' source layers loaded · '+layer.category+' · '+elements+' objects');
-   refreshVisibility();
-   if(state.loadedLayers%5===0)await new Promise(resolve=>setTimeout(resolve,0));
+   if(!phase18StartupQA||state.initialReady)refreshVisibility();
+   if(phase18StartupQA||state.loadedLayers%5===0)await new Promise(resolve=>setTimeout(resolve,0));
   },onError:(layer,err)=>{
    console.warn('[AutoMinds Source] Layer failed',layer.name,err);
+   if(phase18Diag?.active)phase18Diag.warn('Layer '+layer.name+': '+String(err));
    toast('Some source components could not be displayed: '+layer.name);
   }
  });
+ if(phase18RecoveryEnabled&&state.layers.size!==state.totalLayers){phase18Recovery.failed('incomplete-source-layers');throw Error('House loading incomplete: '+state.layers.size+'/'+state.totalLayers+' layers. Reload to retry missing source geometry.');}
+ if(phase18StartupQA){refreshVisibility();progress(100,'Preparing source-backed interiors and navigation');await new Promise(resolve=>setTimeout(resolve,0));}
+ if(phase18Diag?.active)phase18Diag.mark('enhancements-start');
  setupEnhancements();
+ if(phase18Diag?.active)phase18Diag.mark('enhancements-complete');
  // Rebuild only on a new source-layer import, not on the animation loop.
  phase10Renderer?.dispose();
  phase10Indexes.clear();
- phase10Renderer=createPhase10Renderer({scene,sourceRecords:state.meshes,residency:createPhase11Residency({now:()=>performance.now()+(qaPage?phase11QAClockOffset:0)}),
+ phase18Collision?.clear();
+ if(phase18CollisionEnabled)phase18Collision=createCollisionRaycaster({sourceMeshes:state.meshes.map(r=>r.mesh)});
+ if(phase18StartupQA){progress(100,'Preparing rendering batches');await new Promise(resolve=>setTimeout(resolve,0));}
+ if(phase18Diag?.active)phase18Diag.mark('batching-start');
+ const batchOptions={scene,sourceRecords:state.meshes,residency:createPhase11Residency({now:()=>performance.now()+(qaPage?phase11QAClockOffset:0)}),
   roots:[sourceRoot,state.siteContext?.root,state.stage4LivingDining?.root,state.phase15?.root,
    state.stage5BedroomsStudy?.root,state.stage6WetAreas?.root,
    state.stage7StairsBalconiesLighting?.root,state.dining?.root,
    ...[...state.decor.rooms.values()].map(room=>room.zone),state.movedSofa?.root,state.stairSafety?.root,
-   state.balconies?.root]});
- console.info('[Phase 10 render optimization]',phase10Renderer.status());
+   state.balconies?.root]};
+ if(phase1820Probe){mark1820('batching-deferred',{sourceLayers:state.layers.size,meshes:state.meshes.length});phase1820BatchOptions=batchOptions;phase10Renderer=null;}
+ else phase10Renderer=createPhase10Renderer(batchOptions);
+ if(phase18VisibilityEnabled){
+  const candidates=new Set(state.meshes.filter(r=>r.category==='furniture').map(r=>r.mesh));
+  scene.traverse(o=>{if(o.isMesh&&o.userData.phase14Asset&&!o.userData.phase14CollisionOnly)candidates.add(o);});
+  phase18Visibility=createVisibilityPass({occluders:state.meshes.filter(r=>r.category==='walls').map(r=>r.mesh),candidates:[...candidates]});
+ }
+ if(phase18Diag?.active)phase18Diag.mark('batching-complete');
+ console.info('[Phase 10 render optimization]',phase10Renderer?.status()??'Deferred for local startup isolation');
  if(!state.initialReady)startIntro();
  else if(state.mode==='orbit'&&!state.stairHighlight&&!state.showGatePreview){
   if(publicPreview)frameBuilding();else focusMainBuilding();
@@ -969,6 +1056,9 @@ async function syncSourceLayers(initialManifest){
 function startIntro(){
  if(state.initialReady)return;
  state.initialReady=true;
+ mark1820('model-ready-before-render');
+ syncScheduledPause();wakeScheduledFrame();
+ if(phase18Diag?.active)phase18Diag.ready();
  $('loading').classList.add('hidden');
  if(publicPreview||new URLSearchParams(location.search).has('preview')){
   $('intro').classList.add('hidden');
@@ -986,16 +1076,16 @@ function startIntro(){
 }
 async function begin(){
  try{
-  const [metaResp,elementResp]=await Promise.all([
-   fetch(assetURL('/ifc/house/manifest.json')+'?x='+Date.now(),{cache:'no-store'}),
-   fetch(assetURL('/ifc/house/source-elements.json'),{cache:'force-cache'})
-  ]);
-  if(!metaResp.ok)throw new Error('Missing IFC model manifest.');
-  if(!elementResp.ok)throw new Error('Missing IFC source element classification.');
-  const [manifest,map]=await Promise.all([metaResp.json(),elementResp.json()]);
+  if(phase18Diag?.active)phase18Diag.mark('manifest-fetch-start');
+  let manifest,map;
+  if(phase18Requests){[manifest,map]=await Promise.all([phase18Requests.json(assetURL('/ifc/house/manifest.json'),{limit:2*1024*1024,cache:'no-cache',signal:phase18LoadAbort.signal}),phase18Requests.json(assetURL('/ifc/house/source-elements.json'),{limit:4*1024*1024,cache:'no-cache',signal:phase18LoadAbort.signal})]);}
+  else{const [metaResp,elementResp]=await Promise.all([fetch(assetURL('/ifc/house/manifest.json')+'?x='+Date.now(),{cache:'no-store'}),fetch(assetURL('/ifc/house/source-elements.json'),{cache:'force-cache'})]);if(!metaResp.ok)throw new Error('Missing IFC model manifest.');if(!elementResp.ok)throw new Error('Missing IFC source element classification.');[manifest,map]=await Promise.all([metaResp.json(),elementResp.json()]);}
   state.elements=map;
   state.sourceManifest=manifest;
-  phase13Textures=await loadStudioKTX2({renderer,assetURL,manifest:manifest.phase13Textures,maps,materials:mat,qaPage});
+  if(phase18Diag?.active)phase18Diag.mark('manifest-ready',{layers:manifest.layers.length,elements:Object.keys(map).length});
+  if(phase18Diag?.active)phase18Diag.mark('textures-start');
+  phase13Textures=await loadStudioKTX2({renderer,assetURL,manifest:manifest.phase13Textures,maps,materials:mat,qaPage,resolution:phase18TextureResolution});
+  if(phase18Diag?.active)phase18Diag.mark('textures-ready',{available:phase13Textures.available});
   const requestedFloor=new URLSearchParams(location.search).get('floor');
   if(['ground','first','second'].includes(requestedFloor)){
    state.floor=requestedFloor;
@@ -1006,12 +1096,16 @@ async function begin(){
   determineOrigin(manifest);
   $('elementTotal').textContent=Object.keys(map).length.toLocaleString();
   progress(7,'Read real IFC element index');
-  await syncNewLayers(manifest);
+  if(qaPage&&new URLSearchParams(location.search).has('offlineFurniture')){
+   const report=await preloadOfflineFurniture({assetURL,ids:['curved-dining-chair','sculptural-accent-chair','sculptural-dining-table','rounded-coffee-table','balcony-chair','balcony-wire-table','decorative-vase','curved-sofa','rest-chaise'],maxBytes:2000000});
+   phase18Diag?.mark('offline-furniture-preload',report);
+  }
+  try{await syncNewLayers(manifest);}finally{clearOfflineFurniture();}
   // GitHub Pages deployments are immutable. Do not poll the source
   // manifest every 35 seconds in normal production visitor sessions.
   if(!publicPreview||qaPage)
    setInterval(()=>syncNewLayers().catch(err=>console.warn('Layer manifest poll failed',err)),35000);
- }catch(e){fatal(e?.message||e)}
+ }catch(e){if(phase18Recovery){phase18Recovery.failed('initialization-failed');phase18Requests.cancelAll();}if(phase18Diag?.active){phase18Diag.warn(e?.message||e);phase18Diag.mark('initialization-failed');}fatal(e?.message||e)}
 }
 begin();
 
@@ -1115,7 +1209,7 @@ function sampleGround(x,z,targetY,maxRise=.9,maxFall=1.25){
    x>=stairBox.min.x-.02&&x<=stairBox.max.x+.02&&
    z>=stairBox.min.z-.02&&z<=stairBox.max.z+.02)candidates.push(stairDeck);
  if(!candidates.length)return outdoor();
- const hits=downcaster.intersectObjects(candidates,false);
+ const hits=phase18Collision?phase18Collision.query(downcaster,candidates):downcaster.intersectObjects(candidates,false);
  for(const h of hits){
   const y=h.point.y;
   const rise=y-targetY;
@@ -1245,6 +1339,10 @@ renderer.domElement.addEventListener('click',()=>{
  if(state.mode==='walk'&&!fps.isLocked&&!matchMedia('(pointer:coarse)').matches)fps.lock();
 });
 function detectObstacle(oldX,oldZ,nextX,nextZ,footY){
+ if(!phase18Diag?.active)return detectObstacleCore(oldX,oldZ,nextX,nextZ,footY);
+ const t=performance.now();try{return detectObstacleCore(oldX,oldZ,nextX,nextZ,footY);}finally{phase18Diag.sample('collision',performance.now()-t);}
+}
+function detectObstacleCore(oldX,oldZ,nextX,nextZ,footY){
  state.lastCollisionBlocker=null;
  const diff=new THREE.Vector3(nextX-oldX,0,nextZ-oldZ);
  const distance=diff.length();
@@ -1334,7 +1432,7 @@ function detectObstacle(oldX,oldZ,nextX,nextZ,footY){
  for(const h of headHeights)for(const offset of [-clearanceRadius,0,clearanceRadius]){
   const origin=new THREE.Vector3(oldX,footY+h,oldZ).addScaledVector(sideways,offset);
   cast.set(origin,direction);
-  const hits=cast.intersectObjects(rayMeshes,false);
+  const hits=phase18Collision?phase18Collision.query(cast,rayMeshes):cast.intersectObjects(rayMeshes,false);
   const blocking=hits.find(hit=>{
    if(hit.distance>=distance+.19)return false;
    // An open IFC door is genuinely passable only through a wall aperture tied
@@ -1762,7 +1860,8 @@ $('designStudioBtn').addEventListener('click',()=>{
  document.querySelector('.sidebar').classList.toggle('stage2Expanded',
   open&&window.innerWidth<=680);
 });
-$('stage2MobileBtn').addEventListener('click',()=>$('designStudioBtn').click());
+const phase18Sidebar=installImmersiveSidebar({app:$('app'),sidebar:$('exploreSidebar'),mobileButton:$('mobileExploreBtn')});
+$('stage2MobileBtn').addEventListener('click',()=>{phase18Sidebar.revealForStudio();$('designStudioBtn').click();});
 // Mobile production navigation shows every useful room/ground control without
 // requiring a finishes studio or exposing engineering diagnostics.
 function closeMobileExplore(){
@@ -1985,11 +2084,13 @@ renderer.domElement.addEventListener('dblclick',ev=>{
  enterWalk(new THREE.Vector3(hit.point.x,hit.point.y,hit.point.z));
 });
 document.addEventListener('keydown',ev=>{
+ if(ev.code==='Escape'&&phase18Sidebar.isImmersive()){phase18Sidebar.exitImmersive();return;}
+ if(ev.target?.closest?.('input,select,textarea,[contenteditable="true"]'))return;
+ if(ev.code==='KeyM'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){if(!ev.repeat){ev.preventDefault();if(ev.shiftKey)toggleMap();else phase18Sidebar.toggle();}return;}
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(ev.code))ev.preventDefault();
  keys[ev.code]=true;
  if(ev.repeat)return;
  if(ev.code==='KeyE'&&state.mode==='walk')toggleNearestDoor();
- else if(ev.code==='KeyM')toggleMap();
  else if(ev.code==='KeyV')beginMeasure();
  else if(ev.code==='KeyR')showReference();
  else if(ev.code==='KeyL')toggleLighting();
@@ -2045,25 +2146,37 @@ renderer.domElement.addEventListener('pointercancel',e=>{if(e.pointerId===lookPo
 let viewportWidth=innerWidth,viewportHeight=innerHeight,viewportDpr=renderer.getPixelRatio();
 function syncViewport(){
  const width=Math.max(1,innerWidth),height=Math.max(1,innerHeight);
- const dpr=qaPage&&phase12ReferenceCapture?productionPixelRatio(devicePixelRatio||1,width):phase12Graphics.pixelRatio(devicePixelRatio||1,width,height);
+ const dpr=qaPage&&phase12ReferenceCapture?limitDevicePixelRatio(productionPixelRatio(devicePixelRatio||1,width),width,height,phase18Gpu):phase18PixelRatio(devicePixelRatio||1,width,height);
  if(width===viewportWidth&&height===viewportHeight&&dpr===viewportDpr)return;
  camera.aspect=width/height;camera.updateProjectionMatrix();
  if(dpr!==viewportDpr)renderer.setPixelRatio(dpr);
  renderer.setSize(width,height);
  viewportWidth=width;viewportHeight=height;viewportDpr=dpr;
 }
-function animate(){
- const dt=Math.min(clock.getDelta(),.06);
+function animate(scheduled){
+ const scheduledFrame=scheduled&&typeof scheduled==='object'?scheduled:null;
+ const dt=scheduledFrame?scheduledFrame.dt:Math.min(clock.getDelta(),.06);
  // Avoid GPU drawing for hidden tabs; the clock still consumes elapsed time.
- if(document.hidden)return;
+ if(document.hidden||phase18ContextLost){phase12Graphics.suspend();if(phase18Diag?.active)phase18Diag.suspend();return;}
  if(!state.initialReady){phase12Graphics.suspend();return;} // No unnecessary GPU uploads under the loading overlay.
- if(!(qaPage&&phase12ReferenceCapture))phase12Graphics.tick(performance.now());
+ if(!(qaPage&&phase12ReferenceCapture)){
+  if(!phase18Modes||phase18Modes.status().automatic){
+   if(!scheduledFrame||scheduledFrame.measure)phase12Graphics.tick(performance.now());else phase12Graphics.suspend();
+  }else{
+   phase12Graphics.suspend();const t=performance.now();if(lastModeSample!==null)phase18Modes.sample(t-lastModeSample);lastModeSample=t;
+  }
+  if(phase18Modes){const level=phase18Modes.status().level;if(level!==lastModeLevel){lastModeLevel=level;phase18ModesUI?.update();}}
+ }
  syncViewport(); // Reconcile even if the browser coalesces/delays resize events.
- if(state.doorSystem)state.doorSystem.update(dt);
+ const doorsMoving=state.doorSystem?.doors.some(d=>!d.removedFromPlan&&d.current!==d.target)??false;
+ if(state.doorSystem&&(!scheduledFrame||doorsMoving))state.doorSystem.update(dt);
  state.planCirculation?.kitchenDoor?.update(dt);
- state.stage3Kitchen?.update(dt);
+ if(!scheduledFrame||state.stage3Kitchen?.isAnimating?.())state.stage3Kitchen?.update(dt);
+ const before=scheduledFrame?camera.matrixWorld.clone():null;
  if(state.mode==='walk')advanceWalk(dt);
  else if(orbit.enabled)orbit.update();
+ if(scheduledFrame)camera.updateMatrixWorld();
+ const cameraChanged=before?before.elements.some((v,i)=>Math.abs(v-camera.matrixWorld.elements[i])>1e-6):false;
  state.decor?.focus(camera.position);
  if(state.mapOpen){lastMapUpdate+=dt;if(lastMapUpdate>.12){mapDraw();lastMapUpdate=0;}}
  if(state.mode==='walk'){
@@ -2077,9 +2190,19 @@ function animate(){
  // Local acceptance captures explicitly render each requested frame. Avoid
  // saturating the software GPU with continuous duplicate reference frames.
  // This never affects public rendering or the preceding live adaptation tests.
- if(qaPage&&phase12ReferenceCapture)return;
- if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:true});
- else renderer.render(scene,camera);
+ if(qaPage&&phase12ReferenceCapture)return false;
+ const diagStart=phase18Diag?.active?performance.now():null;
+ const cinematic=phase18Modes?.status().effective==='cinematic';
+ const draw=()=>{if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:!cinematic});else renderer.render(scene,camera);};
+ if(!cinematic&&phase18Visibility&&state.mode==='walk'&&state.walkZone==='house'&&!state.sectionEnabled){
+  const floor=state.footY>=2.5?'first':'ground';
+  phase18Visibility.run({scene,camera,renderer,render:draw,roomContext:roomVisibilityContext({x:camera.position.x+state.origin.x,z:camera.position.z+state.origin.z,floor})});
+ }else draw();
+ if(diagStart!==null){const end=performance.now();phase18Diag.sample('render',end-diagStart);phase18Diag.frame(end);}
+ if(scheduledFrame){
+  const walking=state.mode==='walk'&&(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys[k])||Math.hypot(state.joyX,state.joyY)>.05);
+  return Boolean(walking||cameraChanged||state.doorSystem?.doors.some(d=>!d.removedFromPlan&&d.current!==d.target)||state.stage3Kitchen?.isAnimating?.());
+ }
 }
 // Browser-only acceptance diagnostics. Available only on a locally hosted ?qa preview.
 // This is intentionally not installed on public review URLs or normal client sessions.
@@ -2394,6 +2517,65 @@ if(isLocalQA){
     originalFoliagePreserved:foliage.every(r=>r.mesh.geometry===r.geometry&&r.mesh.visible===r.visible)};
   },
   phase14abcAudit:()=>({furniture:auditFurniture({dining:state.dining?.root,sitting:state.stage4LivingDining?.groups['G-SITTING'],family:state.stage4LivingDining?.groups['F-FAMILY'],sourceRepositioned:state.movedSofa?.root,study:state.stage5BedroomsStudy?.groups['F-READING'],balconies:state.stage7StairsBalconiesLighting?.balconyGroup,kitchen:state.stage3Kitchen?.root},state.meshes),sofas:state.movedSofa?.summary?.sofaReplacements??[],unresolvedSofas:state.movedSofa?.summary?.unresolvedSofas??[],floor:state.stage2SurfaceSystem?.summary(),dining:state.stage4LivingDining?.status()?.diningOrientation,balcony:state.stage7StairsBalconiesLighting?.status()?.seatingOrientation}),
+  phase18DeviceStatus,
+  phase18TextureStatus,
+  phase18OfflineFurnitureStatus:offlineFurnitureStatus,
+  phase18VisibilityStatus:()=>phase18Visibility?.status()??null,
+  phase18CollisionStatus:()=>phase18Collision?.status()??null,
+  phase18FrameSchedulerStatus:()=>phase18Scheduler?.status()??null,
+  phase18GraphicsModeStatus:()=>phase18Modes?.status()??null,
+  phase18RecoveryStatus:()=>({policy:phase18Recovery?.status()??null,requests:phase18Requests?.status()??null}),
+  phase1820Status:()=>phase1820Probe?{ready:state.initialReady,sourceLayers:state.layers.size,stages:phase1820Stages.slice(),batching:phase10Renderer?.status()??null,heap:performance.memory?.usedJSHeapSize??null}:null,
+  phase1820BuildBatches:(equivalent=false)=>{if(!phase1820Probe||!state.initialReady||!phase1820BatchOptions)return null;mark1820('batch-build-start',{equivalent:equivalent===true});const t=performance.now();phase10Renderer?.dispose();phase10Renderer=createPhase10Renderer({...phase1820BatchOptions,equivalentMaterials:equivalent===true});mark1820('batch-build-complete',{durationMs:performance.now()-t,...phase10Renderer.status()});return phase10Renderer.status();},
+  phase1820RenderOne:(diagnostic='full')=>{
+   if(!phase1820Probe||!state.initialReady||!['full','basic'].includes(diagnostic))return null;
+   const basic=diagnostic==='basic',originalOverride=scene.overrideMaterial,reflections=[];
+   const simple=basic?new THREE.MeshBasicMaterial({color:0xb7b5af}):null;
+   if(basic){scene.overrideMaterial=simple;scene.traverse(o=>{if(o.userData.reflectionBudget){reflections.push([o.userData.reflectionBudget,o.userData.reflectionBudget.enabled]);o.userData.reflectionBudget.enabled=false;}});}
+   mark1820('first-frame-start',{batched:!!phase10Renderer,diagnostic});const t=performance.now();
+   try{if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:false});else renderer.render(scene,camera);
+    const submittedMs=performance.now()-t;mark1820('first-frame-submitted',{submittedMs,diagnostic});return {diagnostic,submittedMs,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,contextLost:renderer.getContext().isContextLost()};}
+   finally{scene.overrideMaterial=originalOverride;for(const [budget,enabled] of reflections)budget.enabled=enabled;simple?.dispose();}
+  },
+  phase1824Measure:async (policy='basic',frames=3)=>{
+   if(!phase1820Probe||!state.initialReady||!['basic','materials-no-reflections','materials-limited-lights','lambert-limited-lights'].includes(policy)||!Number.isInteger(frames)||frames<1||frames>6)return {error:'Unavailable'};
+   const gl=renderer.getContext(),originalOverride=scene.overrideMaterial,reflections=[],lights=[],changed=[];
+   const material=policy==='basic'?new THREE.MeshBasicMaterial({color:0xb7b5af}):null;
+   const lightweight=policy==='lambert-limited-lights'?createLightweightMaterials():null;let materialStats=null;
+   const oldSize=renderer.getSize(new THREE.Vector2()),oldDpr=renderer.getPixelRatio(),samples=[];
+   let sync=null;const heap=()=>performance.memory?.usedJSHeapSize??null,heapBefore=heap();
+   const snapshot=()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,programs:renderer.info.programs?.length??null,heap:heap()});
+   try{
+    scene.updateMatrixWorld(true);scene.traverseVisible(o=>{
+     if(o.userData.reflectionBudget)reflections.push([o.userData.reflectionBudget,o.userData.reflectionBudget.enabled]);
+     if(o.isLight&&!o.isAmbientLight&&!o.isHemisphereLight&&!o.isDirectionalLight)lights.push({o,d:o.getWorldPosition(new THREE.Vector3()).distanceToSquared(camera.position)});
+    });
+    for(const [budget] of reflections)budget.enabled=false;
+    if(policy==='materials-limited-lights'||lightweight){lights.sort((a,b)=>a.d-b.d);const keep=new Set(lights.filter(l=>l.o.intensity>0).slice(0,4).map(l=>l.o));for(const l of lights)if(!keep.has(l.o)){changed.push([l.o,l.o.visible]);l.o.visible=false;}}
+    if(material)scene.overrideMaterial=material;
+    renderer.setPixelRatio(1);renderer.setSize(320,240,false);
+    for(let i=0;i<frames;i++){
+     mark1820('endurance-frame-start',{policy,i});const t=performance.now();
+     const draw=(s,c)=>{if(lightweight){const {value,...stats}=lightweight.render(s,()=>renderer.render(s,c));materialStats=stats;}else renderer.render(s,c);};
+     if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:false,renderScene:draw});else draw(scene,camera);
+     const submittedMs=performance.now()-t;
+     if(gl.isContextLost())throw Error('Context lost');
+     sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);if(!sync)throw Error('Fence unavailable');gl.flush();
+     const deadline=performance.now()+12000;let completed=false;
+     while(performance.now()<deadline){const result=gl.clientWaitSync(sync,0,0);if(result===gl.ALREADY_SIGNALED||result===gl.CONDITION_SATISFIED){completed=true;break;}if(result===gl.WAIT_FAILED||gl.isContextLost())throw Error('GPU wait failed');await new Promise(r=>setTimeout(r,16));}
+     gl.deleteSync(sync);sync=null;
+     const sample={i,submittedMs,completionMs:completed?performance.now()-t:null,completed,...snapshot(),materialStats};samples.push(sample);mark1820('endurance-frame-result',{policy,...sample});
+     if(!completed)break;
+     await new Promise(r=>setTimeout(r,30));
+    }
+    return {policy,framesRequested:frames,samples,heapBefore,heapAfter:heap(),localLights:lights.length,hiddenLights:changed.length,reflections:reflections.length,actualGpuBytes:null,contextLost:gl.isContextLost(),width:320,height:240};
+   }finally{if(sync)gl.deleteSync(sync);scene.overrideMaterial=originalOverride;for(const [o,v] of changed)o.visible=v;for(const [b,v] of reflections)b.enabled=v;material?.dispose();lightweight?.dispose();renderer.setPixelRatio(oldDpr);renderer.setSize(oldSize.x,oldSize.y,false);}
+  },
+  phase18PanoramaCapture:(id,night=false,size=256)=>captureLitePanorama(id,night,size),
+  phase1822Prepare:(id,night=false,size=256)=>preparePanorama1822(id,night,size),
+  phase1822Face:(i)=>renderPanorama1822Face(i),
+  phase18SelectGraphicsMode:id=>{const result=phase18Modes?.select(id)??{ok:false};if(result.ok)applyGraphicsSelection();return result;},
+  phase18InvalidateFrame:wakeScheduledFrame,
   phase13Status:()=>({loader:phase13Assets.status(),manifest:state.sourceManifest?.phase13??null,textures:phase13Textures,sourceLayers:state.layers.size}),
   stage9PerformanceStatus:()=>{
    const resources=performance.getEntriesByType('resource');
@@ -2671,8 +2853,92 @@ if(isLocalQA){
   }
  };
 }
-document.addEventListener('visibilitychange',()=>phase12Graphics.suspend());
-renderer.setAnimationLoop(animate);
-window.addEventListener('resize',syncViewport);
-window.visualViewport?.addEventListener('resize',syncViewport);
+// Local capture session only. Each face is rendered from a source-backed
+// standing point using the integrated scene, not a synthetic substitute.
+let phase1822Capture=null;
+function preparePanorama1822(id,night,size){
+ if(!phase1820Probe||!new URLSearchParams(location.search).has('panoramaCapture')||!state.initialReady||state.layers.size!==state.totalLayers||!Number.isInteger(size)||size<128||size>MAX_IMAGE_EDGE)return {error:'Capture unavailable or incomplete source'};
+ const room=STAGE1_PLAN_SKETCHES[id];if(!room&&id!=='SITE')return {error:'No mapped camera anchor'};
+ phase12ReferenceCapture=true;phase12Graphics.suspend();if(state.mode==='walk')exitWalk();
+ state.floor='all';state.sectionEnabled=false;state.showSurroundings=true;state.showFurniture=true;refreshVisibility();
+ let spawn;
+ if(id==='SITE')spawn=state.siteWalk?.outdoorSpawn();
+ else{const b=polygonBounds(room.vertices),y=room.floor==='first'?3.3:0;
+  spawn=findSpawn(y,(b.minX+b.maxX)/2-state.origin.x,(b.minZ+b.maxZ)/2-state.origin.z,{outline:room.vertices});
+  if(spawn&&!insidePolygon([spawn.x+state.origin.x,spawn.z+state.origin.z],room.vertices))spawn=null;
+  if(spawn&&Math.abs(spawn.y-y)>.55)spawn=null;
+ }
+ if(!spawn)return {error:'No source-backed safe floor anchor'};
+ if(state.night!==Boolean(night))toggleLighting();
+ const eye=spawn.clone().add(new THREE.Vector3(0,eyeHeight,0));
+ camera.position.copy(eye);state.decor?.focus(eye);
+ phase1822Capture={id,night:!!night,size,eye};
+ return {id,light:night?'night':'day',eye:[eye.x+state.origin.x,eye.y,eye.z+state.origin.z],floorVerified:true,width:size,height:size,renderPolicy:'model-materials-limited-local-lights-no-live-reflection',review:'pending'};
+}
+function renderPanorama1822Face(i){
+ if(!phase1820Probe||!phase1822Capture||!Number.isInteger(i)||i<0||i>=6)return {error:'No prepared capture'};
+ const {eye,size}=phase1822Capture,c=new THREE.PerspectiveCamera(90,1,.07,700),directions=[[0,0,-1],[1,0,0],[0,0,1],[-1,0,0],[0,1,0],[0,-1,0]];
+ c.position.copy(eye);if(i===4)c.up.set(0,0,1);if(i===5)c.up.set(0,0,-1);c.lookAt(eye.clone().add(new THREE.Vector3(...directions[i])));c.updateMatrixWorld(true);
+ const lights=[],reflections=[],changed=[];scene.updateMatrixWorld(true);
+ scene.traverseVisible(o=>{if(o.userData.reflectionBudget)reflections.push([o.userData.reflectionBudget,o.userData.reflectionBudget.enabled]);if(o.isLight&&!o.isAmbientLight&&!o.isHemisphereLight&&!o.isDirectionalLight){const d=o.getWorldPosition(new THREE.Vector3()).distanceToSquared(eye);lights.push({o,d});}});
+ lights.sort((a,b)=>a.d-b.d);
+ const active=lights.filter(l=>l.o.intensity>0).slice(0,6).map(l=>l.o),keep=new Set(active);
+ const oldSize=renderer.getSize(new THREE.Vector2()),oldDpr=renderer.getPixelRatio();
+ try{
+  for(const l of lights)if(!keep.has(l.o)){changed.push([l.o,l.o.visible]);l.o.visible=false;}
+  for(const [budget] of reflections)budget.enabled=false;
+  renderer.setPixelRatio(1);renderer.setSize(size,size,false);
+  mark1820('panorama-face-start',{id:phase1822Capture.id,i,localLights:active.length,totalLocalLights:lights.length});
+  const t=performance.now();if(phase10Renderer)phase10Renderer.render(renderer,c,{allowLod:false});else renderer.render(scene,c);
+  if(renderer.getContext().isContextLost())throw Error('Context lost during capture');
+  const jpeg=renderer.domElement.toDataURL('image/jpeg',.82);if(!jpeg.startsWith('data:image/jpeg;base64,'))throw Error('JPEG encoding failed');
+  return {name:FACE_NAMES[i],jpeg,localLights:active.length,totalLocalLights:lights.length,ms:performance.now()-t};
+ }finally{for(const [o,visible] of changed)o.visible=visible;for(const [budget,enabled] of reflections)budget.enabled=enabled;renderer.setPixelRatio(oldDpr);renderer.setSize(oldSize.x,oldSize.y,false);}
+}
+function captureLitePanorama(id,night,size){
+ if(!qaPage||!new URLSearchParams(location.search).has('panoramaCapture')||!state.initialReady||!Number.isInteger(size)||size<128||size>MAX_IMAGE_EDGE)return {error:'Capture unavailable'};
+ const room=STAGE1_PLAN_SKETCHES[id];if(!room&&id!=='SITE')return {error:'No verified camera-location mapping yet'};
+ phase12ReferenceCapture=true;phase12Graphics.suspend();if(state.mode==='walk')exitWalk();
+ state.floor='all';state.sectionEnabled=false;state.showSurroundings=true;state.showFurniture=true;refreshVisibility();
+ let spawn;
+ if(id==='SITE')spawn=state.siteWalk?.outdoorSpawn();
+ else{
+  const b=polygonBounds(room.vertices),y=room.floor==='first'?3.3:0;
+  // Prefer the exact source-backed floor and reject placement inside solids.
+  spawn=findSpawn(y,(b.minX+b.maxX)/2-state.origin.x,(b.minZ+b.maxZ)/2-state.origin.z,{outline:room.vertices});
+  if(spawn&&!insidePolygon([spawn.x+state.origin.x,spawn.z+state.origin.z],room.vertices))spawn=null;
+ }
+ if(!spawn)return {error:'No source-backed safe standing point'};
+ if(state.night!==Boolean(night))toggleLighting();
+ const eye=spawn.clone().add(new THREE.Vector3(0,eyeHeight,0));
+ camera.position.copy(eye);state.decor?.focus(eye);
+ const c=new THREE.PerspectiveCamera(90,1,.07,700);c.position.copy(eye);
+ const directions=[[0,0,-1],[1,0,0],[0,0,1],[-1,0,0],[0,1,0],[0,-1,0]];
+ const oldSize=renderer.getSize(new THREE.Vector2()),oldDpr=renderer.getPixelRatio(),faces=[];
+ try{
+  renderer.setPixelRatio(1);renderer.setSize(size,size,false);
+  for(let i=0;i<6;i++){c.up.set(0,1,0);if(i===4)c.up.set(0,0,1);if(i===5)c.up.set(0,0,-1);c.lookAt(eye.clone().add(new THREE.Vector3(...directions[i])));c.updateMatrixWorld(true);
+   if(phase10Renderer)phase10Renderer.render(renderer,c,{allowLod:false});else renderer.render(scene,c);
+   if(renderer.getContext().isContextLost())throw Error('Context lost during capture');
+   const jpeg=renderer.domElement.toDataURL('image/jpeg',.78);if(!jpeg.startsWith('data:image/jpeg;base64,'))throw Error('JPEG encoding failed');faces.push({name:FACE_NAMES[i],jpeg});
+  }
+  return {id,light:night?'night':'day',eye:[eye.x+state.origin.x,eye.y,eye.z+state.origin.z],floorVerified:true,width:size,height:size,faces};
+ }finally{renderer.setPixelRatio(oldDpr);renderer.setSize(oldSize.x,oldSize.y,false);}
+}
+function applyGraphicsSelection(){phase12Graphics.suspend();resetModeTiming();if(phase18Modes?.status().automatic)phase12Graphics.resetConservative();if(!phase18ContextLost)syncViewport();phase18ModesUI?.update();wakeScheduledFrame();}
+if(phase18Modes)phase18ModesUI=installGraphicsModeControls({host:$('exploreSidebar'),controller:phase18Modes,onSelect:applyGraphicsSelection});
+document.addEventListener('visibilitychange',()=>{phase12Graphics.suspend();resetModeTiming();if(phase18Diag?.active)phase18Diag.suspend();syncScheduledPause();});
+if(phase18SchedulingEnabled){
+ phase18Scheduler=createFrameScheduler({frame:animate,profile:()=>phase18Modes?.status().level??phase12Graphics.status().level,allowProbe:()=>phase18Modes?.status().automatic??true,onIdle:()=>{phase12Graphics.suspend();resetModeTiming();phase18Diag?.suspend();}});
+ for(const type of ['keydown','keyup','pointerdown','pointerup','pointercancel','click','input','change','wheel'])document.addEventListener(type,wakeScheduledFrame,{capture:true,passive:true});
+ renderer.domElement.addEventListener('pointermove',wakeScheduledFrame,{passive:true});touchJoystick.addEventListener('pointermove',wakeScheduledFrame,{passive:true});
+ orbit.addEventListener('change',wakeScheduledFrame);fps.addEventListener('change',wakeScheduledFrame);fps.addEventListener('lock',wakeScheduledFrame);fps.addEventListener('unlock',wakeScheduledFrame);
+ renderer.domElement.addEventListener('webglcontextlost',syncScheduledPause);renderer.domElement.addEventListener('webglcontextrestored',syncScheduledPause);
+ phase18Connection?.addEventListener?.('change',wakeScheduledFrame);window.addEventListener('blur',wakeScheduledFrame);window.addEventListener('focus',wakeScheduledFrame);
+ syncScheduledPause();
+}else renderer.setAnimationLoop(animate);
+if(phase18RecoveryEnabled){window.addEventListener('pagehide',e=>{if(!e.persisted){phase18LoadAbort.abort();phase18Requests.cancelAll();}});window.addEventListener('offline',()=>{phase12Graphics.resetConservative();toast('Internet connection interrupted. Cached assets may remain usable; reconnect to retry failed downloads.');});window.addEventListener('online',()=>toast('Connection restored. Reload if the house did not finish loading.'));}
+const resizeAndWake=()=>{syncViewport();wakeScheduledFrame();};
+window.addEventListener('resize',resizeAndWake);
+window.visualViewport?.addEventListener('resize',resizeAndWake);
 console.info('[AutoMinds SPACES] Source-based full-house walkthrough initialized: architecture from IFC, appearance approximated from original renders.');

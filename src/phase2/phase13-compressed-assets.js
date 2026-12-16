@@ -1,9 +1,10 @@
 import {decodeMeshoptPacket,meshoptSupported} from './phase13-meshopt-packet.js';
+import {verifySourceBytes,versionedSourceURL} from './phase18-recovery.js';
 
 // Explicit gzip sidecars work on static hosts without custom response headers.
 // Original GLBs remain available for unsupported browsers, stale caches or
 // malformed sidecars. No geometry is quantized, simplified or regenerated.
-export function createCompressedAssetLoader({loader,assetURL,fetcher=globalThis.fetch,Decompress=globalThis.DecompressionStream}){
+export function createCompressedAssetLoader({loader,assetURL,fetcher=globalThis.fetch,Decompress=globalThis.DecompressionStream,reliable=null}){
  const stats={compressedLayers:0,originalLayers:0,fallbacks:0,compressedBytes:0,originalEquivalentBytes:0,meshoptLayers:0,meshoptFallbacks:0};
  const safeMeshopt=/^\/ifc\/house\/[A-Za-z0-9_.-]+\.glb\.[a-f0-9]{16}\.meshopt\.gz$/;
  const safePath=/^\/ifc\/house\/[A-Za-z0-9_.-]+\.glb\.[a-f0-9]{16}\.gz$/;
@@ -26,16 +27,17 @@ export function createCompressedAssetLoader({loader,assetURL,fetcher=globalThis.
   }}finally{reader.releaseLock();}
   if(offset!==expected)throw Error('Packet length mismatch');return out;
  }
- async function load(layer){
+ async function read(url,limit,signal){if(reliable)return reliable.bytes(url,{limit,signal});const response=await fetcher(url,{cache:'force-cache',signal});if(!response.ok)throw Error('Asset HTTP '+response.status);return new Uint8Array(await response.arrayBuffer());}
+ const abort=signal=>{if(signal?.aborted)throw new DOMException('Aborted','AbortError');};
+ async function load(layer,signal){
+  abort(signal);
   const alt=layer.phase13Meshopt;
   if(alt?.encoding==='meshopt-gzip-v1'&&meshoptSupported()&&typeof Decompress==='function'&&safeMeshopt.test(alt.path)&&
     Number.isSafeInteger(alt.packetBytes)&&alt.packetBytes>0&&alt.packetBytes<=20*1024*1024&&
     Number.isSafeInteger(alt.originalBytes)&&alt.originalBytes>=20&&alt.originalBytes<=20*1024*1024&&
     Number.isSafeInteger(alt.compressedBytes)&&alt.compressedBytes>0&&alt.compressedBytes<alt.originalBytes){
    try{
-    const response=await fetcher(assetURL(alt.path),{cache:'force-cache'});
-    if(!response.ok)throw Error('Meshopt asset HTTP '+response.status);
-    const raw=new Uint8Array(await response.arrayBuffer());
+    const raw=await read(assetURL(alt.path),Math.max(alt.packetBytes,alt.compressedBytes),signal);
     if(raw[0]===0x1f&&raw[1]===0x8b&&raw.byteLength!==alt.compressedBytes)throw Error('Meshopt encoded length mismatch');
     const packet=await unpack(raw,alt.packetBytes,20*1024*1024);
     const decoded=await decodeMeshoptPacket(packet,alt.originalBytes);
@@ -43,18 +45,15 @@ export function createCompressedAssetLoader({loader,assetURL,fetcher=globalThis.
     const url=assetURL(layer.glb),base=url.slice(0,url.lastIndexOf('/')+1);
     const gltf=await loader.parseAsync(decoded.buffer,base);
     stats.meshoptLayers++;stats.compressedLayers++;stats.compressedBytes+=alt.compressedBytes;stats.originalEquivalentBytes+=alt.originalBytes;return gltf;
-   }catch(error){stats.meshoptFallbacks++;console.warn('[Phase 13] Using gzip/original GLB',layer.name,error);}
+   }catch(error){abort(signal);stats.meshoptFallbacks++;console.warn('[Phase 13] Using gzip/original GLB',layer.name,error);}
   }
   const meta=layer.phase13Compression;
   if(meta?.encoding==='gzip'&&typeof Decompress==='function'&&safePath.test(meta.path)&&
      Number.isSafeInteger(meta.originalBytes)&&meta.originalBytes>=20&&meta.originalBytes<=20*1024*1024&&
      Number.isSafeInteger(meta.compressedBytes)&&meta.compressedBytes>0&&meta.compressedBytes<meta.originalBytes){
    try{
-    const response=await fetcher(assetURL(meta.path),{cache:'force-cache'});
-    if(!response.ok)throw Error('Compressed asset HTTP '+response.status);
-    // A host may itself apply Content-Encoding; Fetch then exposes decoded
-    // GLB bytes. Detect magic rather than decompressing a second time.
-    const raw=new Uint8Array(await response.arrayBuffer());
+    // A host may expose decoded bytes after applying Content-Encoding.
+    const raw=await read(assetURL(meta.path),Math.max(meta.originalBytes,meta.compressedBytes),signal);
     let decoded;
     if(raw[0]===0x1f&&raw[1]===0x8b){
      if(raw.byteLength!==meta.compressedBytes)throw Error('Compressed length mismatch');
@@ -83,9 +82,16 @@ export function createCompressedAssetLoader({loader,assetURL,fetcher=globalThis.
     const gltf=await loader.parseAsync(decoded.buffer,base);
     stats.compressedLayers++;stats.compressedBytes+=meta.compressedBytes;stats.originalEquivalentBytes+=meta.originalBytes;
     return gltf;
-   }catch(error){stats.fallbacks++;console.warn('[Phase 13] Using original GLB',layer.name,error);}
+   }catch(error){abort(signal);stats.fallbacks++;console.warn('[Phase 13] Using original GLB',layer.name,error);}
   }
-  const gltf=await loader.loadAsync(assetURL(layer.glb));
+  abort(signal);
+  let gltf;
+  if(reliable){
+   if(!/^\/ifc\/house\/[A-Za-z0-9_.-]+\.glb$/.test(layer.glb))throw Error('Invalid raw source path');
+   const source=meta??alt??{},url=assetURL(layer.glb),limit=Number.isSafeInteger(source.originalBytes)&&source.originalBytes>=20?source.originalBytes:20*1024*1024;
+   const bytes=await reliable.bytes(versionedSourceURL(url,source.sha256),{limit,expected:source.originalBytes??null,signal});
+   await verifySourceBytes(bytes,source);abort(signal);gltf=await loader.parseAsync(bytes.buffer,url.slice(0,url.lastIndexOf('/')+1));
+  }else gltf=await loader.loadAsync(assetURL(layer.glb));
   stats.originalLayers++;
   return gltf;
  }

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node scripts/phase13-compress-assets.mjs && node scripts/phase13-bake-textures.mjs && node scripts/phase14-export-furniture.mjs",
+    "build": "vite build && node scripts/phase13-compress-assets.mjs && node scripts/phase13-bake-textures.mjs && node scripts/phase14-export-furniture.mjs && node scripts/phase18-spatial-packages.mjs && node scripts/phase18-geometry-lod.mjs && node scripts/phase18-shared-textures.mjs && node scripts/phase18-offline-assets.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test:site": "node tests/verify-site-context.mjs",
     "test:windows": "node tests/verify-glazing.mjs",
@@ -45,7 +45,26 @@
     "test:phase12": "node tests/verify-phase12-adaptive-graphics.mjs",
     "test:phase13": "node tests/verify-phase13-compression.mjs",
     "test:phase14": "node tests/verify-phase14-furniture.mjs",
-    "test:phase14abc": "node tests/verify-phase14abc-integration.mjs"
+    "test:phase14abc": "node tests/verify-phase14abc-integration.mjs",
+    "build:spatial": "node scripts/phase18-spatial-packages.mjs",
+    "test:phase18-spatial": "node --test tests/verify-phase18-spatial-packages.mjs",
+    "build:lod": "node scripts/phase18-geometry-lod.mjs",
+    "test:phase18-lod": "node --test tests/verify-phase18-geometry-lod.mjs",
+    "build:textures": "node scripts/phase18-shared-textures.mjs",
+    "test:phase18-textures": "node --test tests/verify-phase18-textures.mjs",
+    "build:offline": "node scripts/phase18-offline-assets.mjs",
+    "test:phase18-offline": "node --test tests/verify-phase18-offline-assets.mjs",
+    "test:phase18-streaming": "node --test tests/verify-phase18-spatial-streaming.mjs",
+    "test:phase18-lifecycle": "node --test tests/verify-phase18-resource-lifecycle.mjs",
+    "test:phase18-visibility": "node --test tests/verify-phase18-visibility.mjs",
+    "test:phase18-collision": "node --test tests/verify-phase18-collision.mjs",
+    "test:phase18-scheduler": "node --test tests/verify-phase18-frame-scheduler.mjs",
+    "test:phase18-graphics-modes": "node --test tests/verify-phase18-graphics-modes.mjs",
+    "capture:panoramas": "node scripts/phase18-capture-panoramas.mjs",
+    "test:phase18-panorama": "node --test tests/verify-phase18-panorama.mjs",
+    "test:phase18-recovery": "node --test tests/verify-phase18-recovery.mjs",
+    "build:room-inspection": "node scripts/phase1821-room-inspection.mjs",
+    "test:phase1821": "node --test tests/verify-phase1821-inspection.mjs"
   },
   "dependencies": {
     "three": "^0.181.0"
