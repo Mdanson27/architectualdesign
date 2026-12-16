@@ -76,8 +76,9 @@ export function exactMaterialKey(m){
   if(['uuid','id','name','userData','version','_listeners'].includes(k))continue;
   const v=m[k];
   if(v===null||v===undefined||typeof v==='string'||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v))values.push([k,v===undefined?['undefined']:v]);
-  else if(v?.isColor)values.push([k,['color',v.r,v.g,v.b]]);
-  else if(v?.isVector2)values.push([k,['vector2',v.x,v.y]]);
+  else if(v?.isColor&&[v.r,v.g,v.b].every(Number.isFinite))values.push([k,['color',v.r,v.g,v.b]]);
+  else if(v?.isVector2&&[v.x,v.y].every(Number.isFinite))values.push([k,['vector2',v.x,v.y]]);
+  else if(k==='envMapRotation'&&v?.isEuler&&[v.x,v.y,v.z].every(Number.isFinite))values.push([k,['euler',v.x,v.y,v.z,v.order]]);
   else if(k==='defines'&&v&&Object.keys(v).length===1&&v.STANDARD==='')values.push([k,['STANDARD']]);
   else if(Array.isArray(v)&&v.length===0)values.push([k,[]]);
   else return null;
