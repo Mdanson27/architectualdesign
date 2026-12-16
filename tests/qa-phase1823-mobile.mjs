@@ -25,7 +25,7 @@ try{
   await cdp('Page.navigate',{url});let ready=false;for(let i=0;i<40;i++){ready=await evaluate("!!document.getElementById('phase18Restore')&&!document.getElementById('error').classList.contains('hidden')",10000);if(ready)break;await sleep(200);}check(ready,'Expected deliberate missing-model startup error not observed');
   // Remove overlay solely to exercise installed UI in the intentionally incomplete scene.
   await evaluate("(()=>{document.getElementById('error').classList.add('hidden');document.getElementById('loading').classList.add('hidden');document.getElementById('intro').classList.add('hidden');document.getElementById('app').requestFullscreen=async()=>{throw Error('QA fullscreen fallback')};return true})()");
-  let a=await state();if(a.hidden)await tap('phase18Restore');a=await state();if(!a.expanded)await tap('mobileExploreBtn');a=await state();check(a.expanded&&a.aria==='true','Explore did not expand');check(a.scrollWidth<=width+1,'Horizontal page overflow');
+  let a=await state();if(a.hidden)await tap('phase18Restore');a=await state();if(!a.expanded)await tap('mobileExploreBtn');a=await state();check(a.expanded&&a.aria==='true','Explore did not expand');report.samples.push({width,height,stage:'expanded',state:a});save();check(a.scrollWidth<=width+1,'Horizontal page overflow: '+JSON.stringify(a));
   await tap('phase18Hide');a=await state();check(a.hidden&&a.inert&&a.restoreVisible,'Hide/restore state incorrect');
   await tap('mobileExploreBtn');a=await state();check(!a.hidden&&a.expanded&&!a.inert&&a.aria==='true','Expanded hidden menu failed to reopen');
   await tap('phase18Immersive');a=await state();check(a.immersive&&a.inert&&a.restoreVisible,'Immersive fallback failed');
