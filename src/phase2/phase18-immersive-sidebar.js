@@ -50,7 +50,7 @@ export function installImmersiveSidebar({app,sidebar,mobileButton,doc=document,w
   restore.setAttribute('aria-label',immersed?'Exit immersive viewing (Escape or M)':'Restore house navigation (M)');
   restore.title=restore.getAttribute('aria-label');
   immersive.setAttribute('aria-pressed',String(immersed));
-  if(hidden||immersed)mobileButton?.setAttribute('aria-expanded','false');
+  mobileButton?.setAttribute('aria-expanded',String(!hidden&&!immersed&&sidebar.classList.contains('mobileExpanded')));
  }
  function setHidden(value,{focus=true,expandMobile=true}={}){
   hidden=Boolean(value);
@@ -94,7 +94,12 @@ export function installImmersiveSidebar({app,sidebar,mobileButton,doc=document,w
  });
  // Existing mobile Explore handler runs after this capture listener.
  mobileButton?.addEventListener('click',()=>{
-  if(hidden)setHidden(false,{focus:false,expandMobile:false});
+  if(hidden){
+   // The existing bubble handler toggles this class. Start collapsed so
+   // revealing an already-expanded hidden menu cannot immediately close it.
+   sidebar.classList.remove('mobileExpanded');
+   setHidden(false,{focus:false,expandMobile:false});
+  }
  },true);
  apply();
  return {toggle,exitImmersive,isImmersive:()=>immersed,isHidden:()=>hidden,
