@@ -2536,6 +2536,38 @@ if(isLocalQA){
     const submittedMs=performance.now()-t;mark1820('first-frame-submitted',{submittedMs,diagnostic});return {diagnostic,submittedMs,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,contextLost:renderer.getContext().isContextLost()};}
    finally{scene.overrideMaterial=originalOverride;for(const [budget,enabled] of reflections)budget.enabled=enabled;simple?.dispose();}
   },
+  phase1824Measure:async (policy='basic',frames=3)=>{
+   if(!phase1820Probe||!state.initialReady||!['basic','materials-no-reflections','materials-limited-lights'].includes(policy)||!Number.isInteger(frames)||frames<1||frames>6)return {error:'Unavailable'};
+   const gl=renderer.getContext(),originalOverride=scene.overrideMaterial,reflections=[],lights=[],changed=[];
+   const material=policy==='basic'?new THREE.MeshBasicMaterial({color:0xb7b5af}):null;
+   const oldSize=renderer.getSize(new THREE.Vector2()),oldDpr=renderer.getPixelRatio(),samples=[];
+   let sync=null;const heap=()=>performance.memory?.usedJSHeapSize??null,heapBefore=heap();
+   const snapshot=()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,programs:renderer.info.programs?.length??null,heap:heap()});
+   try{
+    scene.updateMatrixWorld(true);scene.traverseVisible(o=>{
+     if(o.userData.reflectionBudget)reflections.push([o.userData.reflectionBudget,o.userData.reflectionBudget.enabled]);
+     if(o.isLight&&!o.isAmbientLight&&!o.isHemisphereLight&&!o.isDirectionalLight)lights.push({o,d:o.getWorldPosition(new THREE.Vector3()).distanceToSquared(camera.position)});
+    });
+    for(const [budget] of reflections)budget.enabled=false;
+    if(policy==='materials-limited-lights'){lights.sort((a,b)=>a.d-b.d);const keep=new Set(lights.filter(l=>l.o.intensity>0).slice(0,4).map(l=>l.o));for(const l of lights)if(!keep.has(l.o)){changed.push([l.o,l.o.visible]);l.o.visible=false;}}
+    if(material)scene.overrideMaterial=material;
+    renderer.setPixelRatio(1);renderer.setSize(320,240,false);
+    for(let i=0;i<frames;i++){
+     mark1820('endurance-frame-start',{policy,i});const t=performance.now();
+     if(phase10Renderer)phase10Renderer.render(renderer,camera,{allowLod:false});else renderer.render(scene,camera);
+     const submittedMs=performance.now()-t;
+     if(gl.isContextLost())throw Error('Context lost');
+     sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);if(!sync)throw Error('Fence unavailable');gl.flush();
+     const deadline=performance.now()+12000;let completed=false;
+     while(performance.now()<deadline){const result=gl.clientWaitSync(sync,0,0);if(result===gl.ALREADY_SIGNALED||result===gl.CONDITION_SATISFIED){completed=true;break;}if(result===gl.WAIT_FAILED||gl.isContextLost())throw Error('GPU wait failed');await new Promise(r=>setTimeout(r,16));}
+     gl.deleteSync(sync);sync=null;
+     const sample={i,submittedMs,completionMs:completed?performance.now()-t:null,completed,...snapshot()};samples.push(sample);mark1820('endurance-frame-result',{policy,...sample});
+     if(!completed)break;
+     await new Promise(r=>setTimeout(r,30));
+    }
+    return {policy,framesRequested:frames,samples,heapBefore,heapAfter:heap(),localLights:lights.length,hiddenLights:changed.length,reflections:reflections.length,actualGpuBytes:null,contextLost:gl.isContextLost(),width:320,height:240};
+   }finally{if(sync)gl.deleteSync(sync);scene.overrideMaterial=originalOverride;for(const [o,v] of changed)o.visible=v;for(const [b,v] of reflections)b.enabled=v;material?.dispose();renderer.setPixelRatio(oldDpr);renderer.setSize(oldSize.x,oldSize.y,false);}
+  },
   phase18PanoramaCapture:(id,night=false,size=256)=>captureLitePanorama(id,night,size),
   phase1822Prepare:(id,night=false,size=256)=>preparePanorama1822(id,night,size),
   phase1822Face:(i)=>renderPanorama1822Face(i),
