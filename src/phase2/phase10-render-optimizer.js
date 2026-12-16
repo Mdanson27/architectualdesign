@@ -65,10 +65,29 @@ function shapeKey(g){
 }
 const signature=o=>[o.castShadow,o.receiveShadow,o.renderOrder,o.layers.mask,
  o.frustumCulled].join(':');
-export function createPhase10Renderer({scene,roots=[],sourceRecords=[],budget=PHASE10_BUDGET,residency=null}={}){
+// Conservative equality for standard, untextured materials. Unknown object
+// state, custom hooks and texture references fall back to identity grouping.
+export function exactMaterialKey(m){
+ if(m?.type!=='MeshStandardMaterial'||m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile||
+    m.customProgramCacheKey!==THREE.Material.prototype.customProgramCacheKey||
+    m.onBeforeRender!==THREE.Material.prototype.onBeforeRender)return null;
+ const values=[];
+ for(const k of Object.keys(m).sort()){
+  if(['uuid','id','name','userData','version','_listeners'].includes(k))continue;
+  const v=m[k];
+  if(v===null||v===undefined||typeof v==='string'||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v))values.push([k,v===undefined?['undefined']:v]);
+  else if(v?.isColor)values.push([k,['color',v.r,v.g,v.b]]);
+  else if(v?.isVector2)values.push([k,['vector2',v.x,v.y]]);
+  else if(k==='defines'&&v&&Object.keys(v).length===1&&v.STANDARD==='')values.push([k,['STANDARD']]);
+  else if(Array.isArray(v)&&v.length===0)values.push([k,[]]);
+  else return null;
+ }
+ return JSON.stringify(values);
+}
+export function createPhase10Renderer({scene,roots=[],sourceRecords=[],budget=PHASE10_BUDGET,residency=null,equivalentMaterials=false}={}){
  if(!scene)throw Error('Phase 10 needs the production scene');
  const source=new Map(sourceRecords.map(r=>[r.mesh,r]));
- const batches=[],stats={sourceMeshes:0,generatedMeshes:0,mergedBatches:0,
+ const batches=[],stats={equivalentMaterials,sourceMeshes:0,generatedMeshes:0,mergedBatches:0,equivalentMaterialBatches:0,
   instancedBatches:0,extraBytes:0,eligibleMeshes:0,skippedBudget:0,
   lastActiveBatches:0,lastReplacedDraws:0,lastSavedSubmissions:0,lodBatches:0,lodInstances:0,lastLodBatches:0,lastLodPotentialTrianglesSaved:0};
  let disposed=false;
@@ -111,10 +130,14 @@ export function createPhase10Renderer({scene,roots=[],sourceRecords=[],budget=PH
   stats.extraBytes+=instanced?estimate:bytes(batch.geometry);
   const lod=createFoliageLodProxy(objects,transforms,source,budget.maxExtraBytes-stats.extraBytes);
   if(lod){root.add(lod.proxy);stats.extraBytes+=lod.cost;stats.lodBatches++;stats.lodInstances+=lod.instances;}
-  batches.push({root,batch,members,instanced,ownedBytes:instanced?0:bytes(batch.geometry),lod});
+  const multiMaterial=members.some(m=>m.material!==first.material);
+  if(multiMaterial)stats.equivalentMaterialBatches++;
+  batches.push({root,batch,members,instanced,ownedBytes:instanced?0:bytes(batch.geometry),lod,multiMaterial});
   stats[instanced?'instancedBatches':'mergedBatches']++;
   for(const o of objects)stats[source.has(o)?'sourceMeshes':'generatedMeshes']++;
  }
+ const keys=new Map();
+ function materialKey(m,cache){if(!cache.has(m))cache.set(m,exactMaterialKey(m));return cache.get(m);}
  const unique=[...new Set(roots.filter(Boolean))].filter(r=>
   !roots.some(other=>other&&other!==r&&(()=>{for(let p=r.parent;p;p=p.parent)if(p===other)return true;return false;})()));
  for(const root of unique){
@@ -126,7 +149,8 @@ export function createPhase10Renderer({scene,roots=[],sourceRecords=[],budget=PH
    o.geometry.computeBoundingBox();
    box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getCenter(center);
    const rec=source.get(o);
-   const key=[o.material.uuid,layout(o.geometry),signature(o),
+   const exact=equivalentMaterials?materialKey(o.material,keys):null;
+   const key=[exact===null?o.material.uuid:exact,layout(o.geometry),signature(o),
     rec?rec.layer.level+':'+rec.category:isDecorativeFoliage(o)?'generated-foliage':'generated',
     Math.floor(center.x/budget.cellMetres),Math.floor(center.y/3.3),
     Math.floor(center.z/budget.cellMetres)].join('/');
@@ -174,7 +198,7 @@ export function createPhase10Renderer({scene,roots=[],sourceRecords=[],budget=PH
   // Synchronize matrices before validating batches. Objects are hidden ONLY
   // during the synchronous render call; raycast and scene queries see originals.
   scene.updateMatrixWorld();
-  const active=[],autoUpdate=scene.matrixWorldAutoUpdate;
+  const active=[],autoUpdate=scene.matrixWorldAutoUpdate,frameKeys=new Map();
   stats.lastActiveBatches=0;stats.lastReplacedDraws=0;stats.lastSavedSubmissions=0;stats.lastLodBatches=0;stats.lastLodPotentialTrianglesSaved=0;
   if(stats.lodBatches&&camera?.isCamera)camera.getWorldPosition(cameraPosition);
   try{
@@ -184,7 +208,8 @@ export function createPhase10Renderer({scene,roots=[],sourceRecords=[],budget=PH
     const validBatch=!( !b.root.visible||m.transparent||m.opacity!==1||m.alphaTest!==0||
      m.wireframe||m.displacementMap||m.clippingPlanes?.length||
      m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile||
-     !b.members.every(member=>valid(member,b.root)));
+     !b.members.every(member=>valid(member,b.root))||
+     b.multiMaterial&&(materialKey(m,frameKeys)===null||!b.members.every(member=>materialKey(member.o.material,frameKeys)===materialKey(m,frameKeys))));
     let proxy=b.batch;
     if(b.lod){
      const bounds=b.instanced?b.batch.boundingBox:b.batch.geometry.boundingBox;
