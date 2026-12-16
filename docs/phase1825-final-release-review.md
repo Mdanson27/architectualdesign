@@ -1,0 +1,29 @@
+# Phase 18.25 — Final release review (16 December 2026)
+
+**Decision: HOLD. Do not merge PR #41 or publish the Phase 18 candidate.** All 25 scheduled stages have been addressed; the project has not achieved production acceptance. This review does not authorize deployment.
+
+## Exact evidence
+
+- Reviewed functional/development revision: `03d2a2a93f59a6353df398ac4a863d8f4a29112e`.
+- Current main at review: `f344142bbf20b0280728958e481552c409c7a447`. Successful baseline Pages deployment workflow [47317156619](https://github.com/Mdanson27/architectualdesign/actions/runs/47317156619), build and deploy jobs succeeded. This verifies historical workflow success, not live URL health at review.
+- Exact candidate [development push CI 49785941142](https://github.com/Mdanson27/architectualdesign/actions/runs/49785941142) and PR CI 49785952275 passed. Job 153380886524 logs: source diff, clean dependency installation, development asset build and 154 tests (153 passed, 0 failed, 1 skipped: optional generated inspection subset test; that test passed locally in 18.21). Canvas texture fallback, no production-required KTX2 tool in development CI. Other PR checks were still in progress at review. No submitted PR reviews returned. Documentation/gate updates following this review need their own CI.
+- 76/76 original source and generated GLBs preserved in prior exact hash audit; latest CI confirms original source and architecture paths unchanged except administrative gate JSON. 2,575 indexed elements, 2,441 exported source nodes, three pre-existing exclusions.
+- Integrated local CPU-side architecture gate (18.23): readiness 11.882s without continuous rendering, 25 active doors, 3 balconies, 21 window assemblies, 5 bedrooms; 5/5 source-backed routes and master closet bidirectional crossing passed, maid exterior-only access and collision passed. Does not certify every door traversal or visual acceptance.
+- Mobile Chrome touch emulation 320x568 and 390x844: control, sidebar restoration, fullscreen fallback, no page overflow, graphics selection passed, with IFC intentionally blocked. Not physical mobile/full walkthrough.
+- 18.24 exact model, 320x240 diagnostic rendering: 76 layers CPU-ready in 11.734s; simplified materials completed 3 fenced frames (2794.9, 116.9, 115.6ms), original materials with four local lights and live reflection disabled completed 3 (37781.9, 302.9, 254.6ms). Full local lights with reflection disabled timed out at 45s. 2,471 calls and 1,433,497 triangles with original materials/limited lighting. These are observed end-to-end completion times, not continuous FPS or GPU-only timings. No full fidelity screenshot, actual GPU memory or sustained navigation acceptance.
+- 18.21 source-only room inspector: 8/10 provisional room packages under 8MiB raw; kitchen/dining blocked. Two actual Chrome room inspections passed, but no integrated production finishes/lighting/collision. 593 disposal callbacks without errors and zero tracked resources after cleanup, not process/GPU memory proof.
+- 18.22 CPU panorama projection engine built; zero genuine captures out of 264 planned. 360 Lite disabled. Do not publish review-only captures or substitute generated imagery.
+
+## Gate disposition
+
+The machine-readable gate remains false for production authorization. Source integrity and legacy regression have evidence to pass at the reviewed revision. Development CI is not the pinned production KTX2 build. CPU readiness, partial architectural browser checks and mobile emulation do not meet full acceptance. Remaining gates stay non-passed. Existing main-only Pages deploy job and candidate gate before Pages artifact upload remain in place; repository protection/environment approval settings have not been verified. No merge, deployment or rollback performed.
+
+## Required engineering remediation before any release
+
+1. **Rendering first:** instrument shader variants, material compilation, texture upload and first frame separately; test independent cold sessions with stable lighting/shader profiles. Avoid creating hundreds of material shader permutations. Bound shader warm-up and upload work; verify original material appearance at matched cameras, with no silent permanent downgrade. Current 279ms warm-frame completion at 320x240 restricted lighting is far above 33.3ms.
+2. **Real low-memory integrated viewing:** port verified source subsets and lifecycle management to the full walkthrough only with independent source-backed collision/navigation, exact enhancement ownership, complete room coverage, appropriate visibility and retained structural dependencies. Optimize kitchen/dining dominant source proxies with verified semantic identity and visual parity. Reduce 2,471 draw calls and 1.43M rendered triangles toward <100 and <75k; do not confuse raw package bytes with RAM.
+3. **Genuine 360 and static fallback:** use stable integrated model capture environment, verified camera anchors, day/night imagery, real image decode/visual review; no generated substitutes or release catalog until approved.
+4. **Acceptance:** rerun full visual matrix, all active door crossings, routes, stair/balcony/closet and mobile controls, native fullscreen, lighting and material fidelity, memory/long-duration navigation on physical supported devices. Measure initial transfer, active assets, GPU estimate, FPS and memory growth against original targets. Pin tested SHA and retain evidence.
+5. **Release:** complete production KTX2 build and CI, verify branch/environment safeguards and rollback candidate, obtain explicit owner/client/architect approval as applicable, record gate evidence. Only then mark draft ready, merge and deploy with separate authorization and verify deployed SHA/health. See [rollback plan](phase18-release-preparation.md).
+
+Stop adding nominal phases as a substitute for closing these blockers. Keep corrective work in draft PR #41 or a separately reviewed branch. Current production is preserved.
