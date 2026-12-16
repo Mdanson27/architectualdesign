@@ -2526,7 +2526,7 @@ if(isLocalQA){
   phase18GraphicsModeStatus:()=>phase18Modes?.status()??null,
   phase18RecoveryStatus:()=>({policy:phase18Recovery?.status()??null,requests:phase18Requests?.status()??null}),
   phase1820Status:()=>phase1820Probe?{ready:state.initialReady,sourceLayers:state.layers.size,stages:phase1820Stages.slice(),batching:phase10Renderer?.status()??null,heap:performance.memory?.usedJSHeapSize??null}:null,
-  phase1820BuildBatches:()=>{if(!phase1820Probe||!state.initialReady||!phase1820BatchOptions)return null;mark1820('batch-build-start');const t=performance.now();phase10Renderer?.dispose();phase10Renderer=createPhase10Renderer(phase1820BatchOptions);mark1820('batch-build-complete',{durationMs:performance.now()-t,...phase10Renderer.status()});return phase10Renderer.status();},
+  phase1820BuildBatches:(equivalent=false)=>{if(!phase1820Probe||!state.initialReady||!phase1820BatchOptions)return null;mark1820('batch-build-start',{equivalent:equivalent===true});const t=performance.now();phase10Renderer?.dispose();phase10Renderer=createPhase10Renderer({...phase1820BatchOptions,equivalentMaterials:equivalent===true});mark1820('batch-build-complete',{durationMs:performance.now()-t,...phase10Renderer.status()});return phase10Renderer.status();},
   phase1820RenderOne:(diagnostic='full')=>{
    if(!phase1820Probe||!state.initialReady||!['full','basic'].includes(diagnostic))return null;
    const basic=diagnostic==='basic',originalOverride=scene.overrideMaterial,reflections=[];
