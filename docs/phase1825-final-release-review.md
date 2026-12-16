@@ -27,3 +27,18 @@ The machine-readable gate remains false for production authorization. Source int
 5. **Release:** complete production KTX2 build and CI, verify branch/environment safeguards and rollback candidate, obtain explicit owner/client/architect approval as applicable, record gate evidence. Only then mark draft ready, merge and deploy with separate authorization and verify deployed SHA/health. See [rollback plan](phase18-release-preparation.md).
 
 Stop adding nominal phases as a substitute for closing these blockers. Keep corrective work in draft PR #41 or a separately reviewed branch. Current production is preserved.
+
+## Final engineering pass — 16 December 2026
+
+The post-review material approximation and exact-equivalent material batching are retained as opt-in local diagnostics only. They are not enabled by default. The original architecture, source data, production quality and collision model remain unchanged by these experiments.
+
+| Measurement (320x240, four local lights, live reflection disabled) | Original materials | Lambert diagnostic | Lambert + equivalent-material batches |
+|---|---:|---:|---:|
+| First completed frame | 37,781.9ms | 19,359.5ms | 24,195.6ms |
+| Mean of two subsequent completed frames | 278.75ms | 241.3ms | 254.85ms |
+| Draw calls | 2,471 | 2,471 | 2,394 |
+| Triangles | 1,433,497 | 1,433,497 | 1,433,497 |
+
+The final equivalent-material test on actual Windows Chrome completed all three fenced frames; 55 equivalent-material batches, 522 total batches, 16,220,716 extra batch bytes vs prior 15,532,672. 77 fewer draw submissions (3.12%), 354 cached Lambert material variants vs 423, but no warm-frame improvement over the preceding Lambert session. Free host RAM differed between sessions (1,115,729,920 vs 1,697,275,904 bytes), and these are not controlled speedup claims. GPU memory not directly measured. No visual parity or sustained FPS claim. New tests verify exact conservative equality, divergence fallback, and restoration; original geometry remains authoritative. Initial test exposed missing Euler representation; fixed before three-test rerun passed. An initial Vite-only combined run was invalid for generated asset tests because it overwrote the compressed manifest and optional inspection catalog. Clean complete build + optional regeneration and combined rerun are the required verification, not weakening those tests. Report: phase18-remediation-lambert-limited-lights-equivalent.json. Tested code revision `ed0b56460b8560e9ea365f738c47d09855a7bd89`.
+
+**Final decision remains HOLD.** Do not call this production-complete or deploy the candidate. Stop further nominal phase extensions. Future development must solve the large full-house geometry workload and fidelity-preserving streaming, not just reduce shader arithmetic. No merge/deployment authorized. See the release gate and progress tracker for evidence.
