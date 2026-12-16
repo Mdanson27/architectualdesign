@@ -230,3 +230,18 @@ button,input,a{font:inherit}button{cursor:pointer}a{color:inherit;text-decoratio
 .phase18-graphics-panel p{font-size:11px;line-height:1.5;color:#c7d4d0;margin:0}
 .phase18-graphics-panel .phase18-graphics-warning{color:#f3c38c}
 @media(max-width:680px){#exploreSidebar:not(.mobileExpanded) .phase18-graphics-panel{display:none}}
+
+/* Compact phones: contain positioned children and keep all header actions
+   reachable through a horizontal control strip, not page-wide overflow. */
+@media(max-width:680px){
+ #app{position:relative;max-width:100%;overflow:hidden}
+ .header{gap:6px;min-width:0;max-width:100%}
+ .header .logo{gap:5px;flex:0 1 auto;min-width:0}
+ .header .logoMark{flex-shrink:0}
+ .header .logoText{min-width:0;overflow:hidden}
+ .headerActions{min-width:0;flex:0 1 auto;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;max-width:100%}
+ .headerActions button{flex:0 0 auto}
+ .hud{min-width:0;max-width:calc(100% - 16px)}
+ .hudStatus{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:420px){.header .logoText{display:none}.header .logoMark{width:30px;height:30px}.headerActions{flex:1 1 0;justify-content:flex-start}}
