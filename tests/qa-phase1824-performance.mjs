@@ -3,7 +3,10 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {spawn,spawnSync} from 'node:child_process';import {once} from 'node:events';
 const root=path.resolve('dist'),profile=fs.mkdtempSync(path.join(os.tmpdir(),'spaces-p1824-perf-'));
 const report={status:'running',hardware:{platform:process.platform,ramBytes:os.totalmem(),cpu:os.cpus()[0]?.model,logicalCpus:os.cpus().length,freeRamAtStart:os.freemem()},deviceEmulation:false,ready:false,cycles:[],errors:[],samples:[],events:[]};
-const out='phase1824-performance-report.json',save=()=>fs.writeFileSync(out,JSON.stringify(report,null,2)+'\n'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const selected=process.env.P18_PERF_POLICY;
+const policies=selected?[selected]:['basic','materials-limited-lights','materials-no-reflections'];
+if(policies.some(p=>!['basic','materials-limited-lights','materials-no-reflections','lambert-limited-lights'].includes(p)))throw Error('Unknown policy');
+const out=selected?'phase18-remediation-'+selected+'.json':'phase1824-performance-report.json',save=()=>fs.writeFileSync(out,JSON.stringify(report,null,2)+'\n'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary','.png':'image/png','.jpg':'image/jpeg','.wasm':'application/wasm'};
 const server=http.createServer((req,res)=>{try{const uri=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\/architectualdesign\//,'/');const f=path.resolve(root,'.'+uri);if(!f.startsWith(root+path.sep)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream','Content-Length':fs.statSync(f).size});fs.createReadStream(f).pipe(res);}catch{res.writeHead(404).end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));let chrome,ws;
@@ -22,7 +25,7 @@ try{
  if(!report.ready)throw Error('Integrated architecture not ready');
  report.model=await evaluate("window.__AutoMindsQA.phase1820Status()",15000);save();if(report.model.sourceLayers!==76)throw Error('Incomplete model');
  report.batch=await evaluate("window.__AutoMindsQA.phase1820BuildBatches()",30000);save();if(!report.batch)throw Error('Batch preparation failed');
- for(const policy of ['basic','materials-limited-lights','materials-no-reflections']){
+ for(const policy of policies){
   report.activePolicy=policy;save();const data=await evaluate("window.__AutoMindsQA.phase1824Measure("+JSON.stringify(policy)+",3)",45000);report.cycles.push(data);save();
   if(data.error||data.contextLost||data.samples.length!==3||data.samples.some(s=>!s.completed))throw Error('GPU completion gate failed for '+policy);
  }
