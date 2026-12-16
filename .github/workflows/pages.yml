@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout viewer
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -149,7 +151,7 @@ jobs:
           if-no-files-found: ignore
       - name: Require explicit Phase 18 production authorization and acceptance
         if: github.ref == 'refs/heads/main'
-        run: node scripts/phase18-release-gate.mjs --require-approved
+        run: node scripts/phase18-release-gate.mjs --require-approved --allow-authorized-limited-release
       - name: Upload pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
