@@ -168,8 +168,9 @@ export function createPhase10Renderer({scene,roots=[],sourceRecords=[],budget=PH
    o.onBeforeRender===THREE.Object3D.prototype.onBeforeRender&&
    o.onAfterRender===THREE.Object3D.prototype.onAfterRender;
  }
- function render(renderer,camera,{optimized=true,allowLod=true}={}){
-  if(disposed||!optimized){renderer.render(scene,camera);return;}
+ function render(renderer,camera,{optimized=true,allowLod=true,renderScene=null}={}){
+  const draw=()=>renderScene?renderScene(scene,camera):renderer.render(scene,camera);
+  if(disposed||!optimized){draw();return;}
   // Synchronize matrices before validating batches. Objects are hidden ONLY
   // during the synchronous render call; raycast and scene queries see originals.
   scene.updateMatrixWorld();
@@ -199,7 +200,7 @@ export function createPhase10Renderer({scene,roots=[],sourceRecords=[],budget=PH
     stats.lastSavedSubmissions+=b.members.length-1;
    }
    scene.matrixWorldAutoUpdate=false; // matrices already synchronized above
-   renderer.render(scene,camera);
+   draw();
   }finally{
    scene.matrixWorldAutoUpdate=autoUpdate;
    for(const {b,proxy} of active){
