@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {PHASE19_VANITY_MOUNTS,PHASE19_TOILET_SEATS} from '../src/phase2/phase19-wet-layout.js';
 
 // These tests use original GLB wall extrema rather than trusting a drawn rectangle.
-function boxByGuid(path,guid){
+export function boxByGuid(path,guid){
  const bytes=fs.readFileSync(path);
  const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
  const node=gltf.nodes.find(n=>n.name===guid);

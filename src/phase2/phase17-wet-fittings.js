@@ -1,9 +1,9 @@
 import {fitPowderTile} from './powder-room.js';
 import * as THREE from 'three';
 import {fitSuiteBath,SUITE_FIXTURE_GUID} from './clara-master-bath.js';
-import {installPlanToilet} from './plan-toilets.js';
+import {installPlanToilet,planToiletSeat} from './plan-toilets.js';
 import {fittedAsset} from './phase14abc-integration.js';
-import {PHASE19_VANITY_MOUNTS} from './phase19-wet-layout.js';
+import {PHASE19_VANITY_MOUNTS,PHASE19_SHOWERS} from './phase19-wet-layout.js';
 
 // These 200 mm horizontal proxy sheets span wet rooms at eye height.
 // Both S1 floor plans place fixtures and circulation through this volume.
@@ -100,17 +100,25 @@ export function installWetFittings({zone,group,origin,records,actualFloor,materi
   // Obsolete FU-013 basin and FU-014 mirror in the L-shaped north return.
   for(const r of records)if(['2GTplVEPT4lhj30qVaLl23','3Fg7pWXjHCBBO1_vUwuve2'].includes(r.mesh.userData.ifc?.guid))r.mesh.userData.suiteFittingReplaced=true;
  }
- if(zone.id==='G-MAID-WC-SH'||zone.id==='G-BEDROOM-WC-SH'){
-  const solid=zone.maid;
-  const sx=solid?108.59:113.92,sz=solid?-11.42:-12.86;
-  const w=solid?.085:.58,d=solid?.46:.015;
-  screen=new THREE.Mesh(new THREE.BoxGeometry(w,1.93,d),solid?materials.concrete:materials.screen);
-  mark(screen,solid?'MAID_CONCRETE_SHOWER_RETURN':'CLEAR_SHOWER_RETURN');
-  screen.position.set(sx-origin.x,datum+.965,sz-origin.z);group.add(screen);blocker(screen,screen);
-  {
+ const revisedShower=PHASE19_SHOWERS[zone.id];
+ const showerPlan=revisedShower??(zone.id==='G-BEDROOM-WC-SH'?{
+  mount:[114.195,-13.17,Math.PI/2],partition:[113.92,-12.86,.58,.015],solid:false
+ }:null);
+ if(showerPlan){
+  const [wallX,wallZ,wallYaw]=showerPlan.mount;
+  const [sx,sz,sw,sd]=showerPlan.partition;
+  const floorOK=Number.isFinite(actualFloor(sx,sz,zone.level))&&
+   Number.isFinite(actualFloor(wallX-Math.sin(wallYaw)*.22,wallZ-Math.cos(wallYaw)*.22,zone.level));
+  const showerWall=new THREE.Vector3(wallX-origin.x,datum+1.05,wallZ-origin.z);
+  const wallOK=!revisedShower||records.some(r=>r.category==='walls'&&
+   r.layer?.level===zone.level&&r.box?.distanceToPoint(showerWall)<.036);
+  if(floorOK&&wallOK){
+   const solid=showerPlan.solid;
+   screen=new THREE.Mesh(new THREE.BoxGeometry(sw,1.93,sd),solid?materials.concrete:materials.screen);
+   mark(screen,solid?'MAID_CONCRETE_SHOWER_RETURN':'CLEAR_SHOWER_RETURN');
+   screen.position.set(sx-origin.x,datum+.965,sz-origin.z);group.add(screen);blocker(screen,screen);
    const shower=new THREE.Group();group.add(shower);
-      const wallX=solid?107.88:114.195,wallZ=solid?-11.22:-13.17;
-   shower.position.set(wallX-origin.x,datum,wallZ-origin.z);shower.rotation.y=solid?-Math.PI/2:Math.PI/2;
+   shower.position.set(wallX-origin.x,datum,wallZ-origin.z);shower.rotation.y=wallYaw;
    const hardware=fittedAsset('shower-set',[-.14,.92,-.27],[.14,2.05,-.01]);
    hardware.traverse(m=>{if(m.isMesh)mark(m,m.userData.component)});shower.add(hardware);
   }
@@ -130,6 +138,6 @@ export function installWetFittings({zone,group,origin,records,actualFloor,materi
   mark(towel,'FOLDED_HAND_TOWEL');towel.position.set(0,railY-.091,railZ-.011);mountGroup.add(towel);
  }
  const toilet=installPlanToilet({zone,group,origin,actualFloor,materials,mark,blocker});
- return {toilet,light,screen:screen?.name||null,mount:[x,z],width:master?1.654:w,stations:stations.length};
+ return {toilet,light,screen:screen?.name||null,mount:[x,z],width:master?1.654:w,stations:stations.length,toiletMount:toilet?[...planToiletSeat(zone.id)]:null,showerMount:screen&&showerPlan?[...showerPlan.mount]:null};
 }
 

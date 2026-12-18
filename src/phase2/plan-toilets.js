@@ -11,6 +11,7 @@ const seats={
  'F-MASTER-BATH':[112.76,-11.46,Math.PI/2],
  ...PHASE19_TOILET_SEATS
 };
+export const planToiletSeat=zoneId=>seats[zoneId]??null;
 const lathe=(points)=>new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),40);
 const shapes={
  body:lathe([[.13,.012],[.142,.025],[.133,.10],[.123,.19],[.144,.25],[.180,.30],[.19,.383],[.188,.401],[.161,.402],[.145,.352],[.11,.283],[.032,.246]]),
