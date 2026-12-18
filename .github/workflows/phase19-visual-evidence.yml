@@ -1,0 +1,36 @@
+name: Phase 19 targeted visual evidence (no deploy)
+on:
+  push:
+    branches: [phase19-visual-evidence]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install pinned Khronos KTX tools
+        run: |
+          curl --fail --location --retry 3 --output /tmp/ktx-4.4.2.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb
+          echo 'ca635ed489d8bf54fac8d7687056c651193de0740830a7738cc034adc63e3027  /tmp/ktx-4.4.2.deb' | sha256sum --check
+          sudo dpkg -i /tmp/ktx-4.4.2.deb
+      - name: Build reviewed release candidate
+        run: npm run build
+        env:
+          GITHUB_PAGES: 'true'
+          VITE_PUBLIC_PREVIEW: 'true'
+          PHASE13_REQUIRE_KTX2: '1'
+      - name: Capture corrected rooms and compound
+        run: node tests/qa-phase19-visuals.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase19-targeted-visuals
+          path: analysis/phase19-visuals/
+          if-no-files-found: error
