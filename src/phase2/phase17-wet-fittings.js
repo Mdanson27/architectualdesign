@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {fitSuiteBath,SUITE_FIXTURE_GUID} from './clara-master-bath.js';
 import {installPlanToilet} from './plan-toilets.js';
 import {fittedAsset} from './phase14abc-integration.js';
+import {PHASE19_VANITY_MOUNTS} from './phase19-wet-layout.js';
 
 // These 200 mm horizontal proxy sheets span wet rooms at eye height.
 // Both S1 floor plans place fixtures and circulation through this volume.
@@ -31,7 +32,8 @@ const MOUNTS={
  'G-BEDROOM-WC-SH':[113.12,-11.224,0,.79],
  'F-BEDROOM-WC':[106.98,-.166,0,.76],
  'F-BEDROOM-2-WC':[106.95,-8.715,0,.72],
- 'F-MASTER-BATH':[112.432,-12.54,-Math.PI/2,1.04]
+ 'F-MASTER-BATH':[112.432,-12.54,-Math.PI/2,1.04],
+ ...PHASE19_VANITY_MOUNTS
 };
 export function installWetFittings({zone,group,origin,records,actualFloor,materials,colliders}){
  const mount=MOUNTS[zone.id];if(!mount)return null;
@@ -130,3 +132,4 @@ export function installWetFittings({zone,group,origin,records,actualFloor,materi
  const toilet=installPlanToilet({zone,group,origin,actualFloor,materials,mark,blocker});
  return {toilet,light,screen:screen?.name||null,mount:[x,z],width:master?1.654:w,stations:stations.length};
 }
+

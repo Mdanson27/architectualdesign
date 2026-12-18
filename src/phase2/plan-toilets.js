@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {PHASE19_TOILET_SEATS} from './phase19-wet-layout.js';
 
 // S1 plan centres registered to the verified source-room inside faces.
 // The bowl faces local +Z. The back of the cistern touches the mounting wall.
@@ -7,7 +8,8 @@ const seats={
  'G-POWDER-WC':[107.72,-9.68,0], 'G-MAID-WC-SH':[108.94,-11.32,0],
  'G-BEDROOM-WC-SH':[112.76,-12.50,Math.PI/2],
  'F-BEDROOM-WC':[107.32,-1.56,-Math.PI/2], 'F-BEDROOM-2-WC':[107.72,-9.68,0],
- 'F-MASTER-BATH':[112.76,-11.46,Math.PI/2]
+ 'F-MASTER-BATH':[112.76,-11.46,Math.PI/2],
+ ...PHASE19_TOILET_SEATS
 };
 const lathe=(points)=>new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),40);
 const shapes={
@@ -38,3 +40,4 @@ export function installPlanToilet({zone,group,origin,actualFloor,materials,mark,
  part('flush',materials.chrome,.747,-.240);
  group.add(wc);blocker(wc,wc.children[0]);return true;
 }
+
