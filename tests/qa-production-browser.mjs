@@ -326,7 +326,8 @@ try{
     stage8Initial.originalGateWidthMetres!==4||
     stage8Initial.originalMarkedParkingBays!==3||
     stage8Initial.preservedPalms!==3||
-    stage8Initial.lawnPercentage<=50||
+    stage8Initial.lawnPercentage<=50||stage8Initial.pedestrianPathExtensions?.length!==2||
+    !(stage8Initial.pedestrianPathAreaMetres2>0)||
     stage8Initial.builtNewBoundaryWalls!==0||
     stage8Initial.movedOriginalGate||
     !stage8Initial.addedParkingShadeCanopy||stage8Initial.coveredParkingBays!==3||stage8Initial.canopyMasts!==4||stage8Initial.demoCars!==2||
