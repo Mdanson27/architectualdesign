@@ -90,6 +90,19 @@ for(const o of stage8.obstacles){
  assert(walk.blockAt(o.x-origin.x,o.z-origin.z,walk.summary.siteY),
   'the physically built garden bollards / shrubs need walking collision');
 }
+assert.equal(data.pedestrianPathExtensions.length,2);
+assert(data.pedestrianPathAreaMetres2>0);
+assert(data.pavedPercentage>mainLayout.totalPavingOutdoorCoverage);
+for(const route of data.pedestrianPathExtensions){
+ const tileGroup=stage8.grounds.children.find(o=>o.name==='STAGE8_PHASE19_PATH_'+route.id);
+ assert(tileGroup?.isInstancedMesh&&tileGroup.count>0);
+ const n=Math.ceil(route.length/.25);
+ for(let i=0;i<=n;i++){
+  const x=route.x0+route.length*i/n-origin.x,z=route.z-origin.z;
+  assert(walk.sample(x,z,0,.4,.7),'path must remain on valid original site ground');
+  assert(!walk.blockAt(x,z,walk.summary.siteY),'path centreline must be clear of landscape obstacles');
+ }
+}
 const gx=site.access.gateCenter[0],
  a=site.access.driveway,b=site.access.parking;
 const stops=[[gx,a.z0+.7],[gx,(a.z0+a.z1)/2],[gx,b.z0+1.4],

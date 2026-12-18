@@ -2,20 +2,20 @@
   "schema": "autominds.spaces.phase18-release.v1",
   "productionAuthorized": true,
   "authorization": {
-    "approvedBy": "User in connected repository conversation",
-    "approvedAt": "2026-12-16",
-    "evidence": "Explicit instruction to deploy now after disclosure of outstanding limitations."
+    "approvedBy": "Danson (user in connected repository conversation)",
+    "approvedAt": "2026-12-18",
+    "evidence": "User replied 'yes proceed now' to explicit proposal to deploy the corrected walkthrough as a limited release, following disclosure of the native laptop timeout and pending low-end device performance certification."
   },
-  "baseline": "f344142bbf20b0280728958e481552c409c7a447",
+  "baseline": "a848734eca8d0d4199312cc2661797e4c1b67874",
   "gates": {
     "build": "passed",
     "sourceIntegrity": "passed",
     "legacyRegression": "passed",
-    "fullModelReadiness": "passed-ci-windows-performance-blocked",
+    "fullModelReadiness": "passed-ci-windows-native-benchmark-timeout",
     "performanceBudgets": "failed",
     "runtimeStreaming": "source-inspection-only",
     "panoramaCaptures": "blocked-zero-genuine-captures",
-    "fullArchitecturalBrowser": "existing-ci-browser-passed-new-mode-visual-acceptance-pending",
+    "fullArchitecturalBrowser": "phase19-ci-browser-and-six-targeted-visuals-passed-full-mode-acceptance-pending",
     "resourceEndurance": "short-diagnostics-only",
     "graphicsModeVisuals": "unverified",
     "mobileUsability": "emulated-controls-passed-full-walk-pending",
@@ -24,12 +24,12 @@
     "clientAcceptance": "pending",
     "architectAcceptance": "pending"
   },
-  "evidence": "docs/phase1825-final-release-review.md",
-  "reviewedRevision": "4bd3fa4342b0d403341b9d7f02ecf38e8128f44c",
+  "evidence": "https://github.com/Mdanson27/architectualdesign/pull/42#issuecomment-7840999095",
+  "reviewedRevision": "80a448fdb48ef09f9e42eb551b0edda0856f2e03",
   "deploymentException": {
     "type": "limited-release",
-    "reviewedRevision": "4bd3fa4342b0d403341b9d7f02ecf38e8128f44c",
-    "baselineMain": "f344142bbf20b0280728958e481552c409c7a447",
+    "reviewedRevision": "80a448fdb48ef09f9e42eb551b0edda0856f2e03",
+    "baselineMain": "a848734eca8d0d4199312cc2661797e4c1b67874",
     "acknowledgedOutstanding": [
       "fullModelReadiness",
       "performanceBudgets",
@@ -44,6 +44,6 @@
       "clientAcceptance",
       "architectAcceptance"
     ],
-    "evidence": "GitHub pre-merge production validation 49816834571 and all PR checks passed; deployment requested after release limitations disclosed. Not final Phase 18 acceptance."
+    "evidence": "CI runs 50261691069 and 50261691118 completed successfully (161 passed, zero failed, one optional skipped); targeted visual run 50298174780 passed. Physical Windows build succeeded, full scene native Chrome benchmark timed out at 103.18 seconds, no native FPS/readiness obtained. Phone, low-end performance, genuine panoramas, endurance, graphics-mode and client/architect acceptance remain incomplete. Explicit limited-release authorization received 18 December 2026. Standard production build/browser checks remain mandatory."
   }
 }

@@ -248,7 +248,7 @@ try{
     !stage6Initial.sourceDoorCollidersPreserved||
     !stage6Initial.sourceWallCollidersPreserved||
     stage6Initial.addedInternalWalls!==0||stage6Initial.addedDoors!==0||
-    stage6Initial.newShowerPartitionsCreated!==3||stage6Initial.illuminatedServiceMirrors!==6||
+    stage6Initial.newShowerPartitionsCreated!==5||stage6Initial.illuminatedServiceMirrors!==6||
     stage6Initial.newUnverifiedToiletsCreated!==0||stage6Initial.planLocatedToilets!==6||
     Object.values(stage6Initial.sourceZoneAudit).some(z=>z.newToiletsCreated!==1||z.mirrorFrames!==1)||
     stage6Initial.exactBathroomPolygonsCertified||
@@ -257,6 +257,22 @@ try{
     stage6Initial.identifiedSourceProxyFittings<3)
   throw Error('Stage 6 bathrooms must be source supported and already in the production house: '+
    JSON.stringify({stage6Initial,integratedStart}));
+ const phase19Wet={
+  'F-MASTER-BATH':{mount:[112.432,-10.35],toilet:[112.76,-13.15]},
+  'F-BEDROOM-WC':{mount:[106.329,-2.29],shower:[106.98,-.166]},
+  'F-BEDROOM-2-WC':{mount:[108.44,-8.715],shower:[106.361,-9.36]},
+  'G-POWDER-WC':{mount:[108.40,-10.005],toilet:[106.85,-9.68]},
+  'G-MAID-WC-SH':{mount:[108.34,-11.644],toilet:[108.99,-11.32],shower:[110.067,-10.70]}
+ };
+ for(const [id,expected] of Object.entries(phase19Wet)){
+  const actual=stage6Initial.sourceZoneAudit[id];
+  const same=(actual,expected)=>Array.isArray(actual)&&expected.every((n,i)=>Math.abs(n-actual[i])<.001);
+  if(!actual||!same(actual.mount,expected.mount)||
+    (expected.toilet&&!same(actual.toiletMount,expected.toilet))||
+    (expected.shower&&!same(actual.showerMount,expected.shower)))
+    throw Error('Phase 19 wet area installation missing: '+id+' '+JSON.stringify(actual));
+ }
+ console.log('PHASE19_RUNTIME_WET_AREA_POSITIONS',JSON.stringify(phase19Wet));
  console.log('STAGE6_SOURCE_WET_AREA_PRODUCTION_AUTO_VISIBLE',JSON.stringify({
   activeServiceZones:stage6Initial.activeSourceWetZones,
   originalProxyAnchors:stage6Initial.identifiedSourceProxyFittings,
@@ -310,7 +326,8 @@ try{
     stage8Initial.originalGateWidthMetres!==4||
     stage8Initial.originalMarkedParkingBays!==3||
     stage8Initial.preservedPalms!==3||
-    stage8Initial.lawnPercentage<=50||
+    stage8Initial.lawnPercentage<=50||stage8Initial.pedestrianPathExtensions?.length!==2||
+    !(stage8Initial.pedestrianPathAreaMetres2>0)||
     stage8Initial.builtNewBoundaryWalls!==0||
     stage8Initial.movedOriginalGate||
     !stage8Initial.addedParkingShadeCanopy||stage8Initial.coveredParkingBays!==3||stage8Initial.canopyMasts!==4||stage8Initial.demoCars!==2||

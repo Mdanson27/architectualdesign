@@ -34,7 +34,7 @@ export const STAGE6_SOURCE_S1_ZONES=Object.freeze([
  {id:'G-BEDROOM-WC-SH',level:'ground',bounds:[111.98,114.05,-13.69,-11.72],
   label:'Ground bedroom WC/shower',shower:true},
  {id:'F-BEDROOM-WC',level:'first',bounds:[106.0,108.1,-3.01,-.47],
-  label:'First-floor bedroom WC',shower:false}
+  label:'First-floor bedroom WC / shower',shower:true}
 ]);
 const sourceDatums={ground:0,first:3.3};
 const round=n=>Math.round(n*1000)/1000;
@@ -239,7 +239,7 @@ export function createStage6WetAreas({
   if(fitting){
    lights.push({light:fitting.light,level:zone.level,zone:zone.id});
    vanityAccents++;taskLights++;mirrorTrim++;zstat.mirrorFrames=1;zstat.newToiletsCreated=Number(fitting.toilet);
-   zstat.mount=fitting.mount;zstat.separator=fitting.screen;
+   zstat.mount=fitting.mount;zstat.separator=fitting.screen;zstat.showerMount=fitting.showerMount;zstat.toiletMount=fitting.toiletMount;
    zstat.showerGlassCreated=Number(['STAGE6_CLEAR_SHOWER_RETURN','STAGE6_MASTER_GLASS_SHOWER_RETURN'].includes(fitting.screen));
   }
  }
@@ -286,3 +286,4 @@ export function createStage6WetAreas({
  update();
  return {root,groups,colliders,update,status,dispose};
 }
+

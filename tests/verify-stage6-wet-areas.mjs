@@ -39,6 +39,11 @@ for(const [i,[level,x,z,alongX]] of [
  ['ground',106.97,-8.615,true],['ground',110.167,-10.70,false],
  ['ground',113.12,-11.124,true],['first',106.98,-.066,true]
 ].entries())source('vanity wall '+i,level,'walls',x,level==='first'?4.95:1.65,z,alongX?1:.2,3.3,alongX?.2:1);
+// Real source faces used by the December review: revised vanity mounts.
+for(const [i,[level,x,z,alongX]] of [
+ ['ground',108.40,-10.105,true],['ground',108.34,-11.744,true],
+ ['first',106.229,-2.29,false]
+].entries())source('revised vanity backing '+i,level,'walls',x,level==='first'?4.95:1.65,z,alongX?1:.2,3.3,alongX?.2:1);
 const saved=records.map(r=>({mesh:r.mesh,geo:r.mesh.geometry,mat:r.mesh.material,
  pos:r.mesh.position.clone(),scale:r.mesh.scale.clone()}));
 const audit=auditStage6S1WetAnchors(records,origin);
@@ -71,7 +76,7 @@ assert.equal(info.addedDoors,0);
 assert.equal(info.newUnverifiedToiletsCreated,0);
 assert.equal(info.planLocatedToilets,4);
 for(const z of Object.values(info.sourceZoneAudit))assert.equal(z.newToiletsCreated,1);
-assert.equal(info.newShowerPartitionsCreated,2);
+assert.equal(info.newShowerPartitionsCreated,3);
 assert.equal(info.exactBathroomPolygonsCertified,false);
 assert.equal(info.wetAreaWaterproofingCertified,false);
 assert.equal(info.bidetDrainageCertified,false);
@@ -149,3 +154,4 @@ console.log('STAGE6_WET_AREAS_SOURCE_QA_PASSED',JSON.stringify({
  fakeBathroomEnclosures:0,
  sourceGeometryUnmodified:true,clientApproved:false
 }));
+

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {buildParkingShade} from './phase17-parking.js';
+import {phase19Pathways,nearPhase19Path} from './phase19-pathways.js';
 
 /**
  * Stage 8 — one production compound, never a separate landscaping preview.
@@ -161,6 +162,23 @@ export function createStage8ExteriorLandscape({
   if(!certifiedClearLawn(x,z,.49))continue;
   make(grounds,'LIMESTONE_STEPPER',new THREE.BoxGeometry(.66,.027,1.14),materials.edging,x,base+.012,z);
  }
+ // Two client-marked routes join the existing limestone path to the driveway
+ // and cross the opposite lawn to the court. Two instanced draws, no new textures.
+ const pedestrianPaths=phase19Pathways(site);
+ const pathwayArea=pedestrianPaths.reduce((sum,p)=>sum+p.length*p.width,0);
+ const outdoorArea=site.summary.siteWidthMetres*site.summary.siteDepthMetres-
+  (site.house.maxX-site.house.minX)*(site.house.maxZ-site.house.minZ);
+ const extraPaving=100*pathwayArea/outdoorArea;
+ if(baseline.lawn-extraPaving<=50)throw Error('Phase 19 paths must preserve majority lawn');
+ for(const p of pedestrianPaths){
+  const count=Math.ceil(p.length/.75),step=p.length/count;
+  const tiles=new THREE.InstancedMesh(new THREE.BoxGeometry(step-.025,.027,p.width),materials.edging,count);
+  tiles.name='STAGE8_PHASE19_PATH_'+p.id;
+  tiles.userData={stage8:true,visualConceptOnly:true,sourceGeometryUnmodified:true,clientApproved:false};
+  for(let i=0;i<count;i++)tiles.setMatrixAt(i,new THREE.Matrix4().makeTranslation(p.x0+(i+.5)*step,base+.012,p.z));
+  tiles.instanceMatrix.needsUpdate=true;tiles.computeBoundingBox();tiles.computeBoundingSphere();
+  grounds.add(tiles);
+ }
  // Narrow permeable-LOOK perimeter grit, outside the original vehicle
  // slab/kerbs. It is decorative, not a tested soakaway or drain.
  for(const [tag,x,z0,z1] of [
@@ -200,7 +218,7 @@ export function createStage8ExteriorLandscape({
   ...Array.from({length:22},(_,i)=>[parking.x1+.95,parking.z0+.85+i*1.05]).filter(([,z])=>z<parking.z1-.7)
  ];
  for(const [x,z] of shrubPositions){
-  if(!certifiedClearLawn(x,z,.47)||bollardCandidates.some(([bx,bz])=>near(x,z,bx,bz,.85)))continue;
+  if(!certifiedClearLawn(x,z,.47)||nearPhase19Path(pedestrianPaths,x,z,.55)||bollardCandidates.some(([bx,bz])=>near(x,z,bx,bz,.85)))continue;
   const g=new THREE.Group();g.position.set(x,base,z);
   g.name='STAGE8_LOW_ROOT_GARDEN_CLUSTER';
   gardens.add(g);register(g,x,z,.25);stats.shrubClusters++;
@@ -258,7 +276,7 @@ export function createStage8ExteriorLandscape({
  // Warm 2900K bollards on lawn SIDE of paving, with no lighting fixtures
  // on the road, across the sliding gate opening or on parking bay lines.
  for(const [x,z] of bollardCandidates){
-  if(!certifiedClearLawn(x,z,.18))continue;
+  if(!certifiedClearLawn(x,z,.18)||nearPhase19Path(pedestrianPaths,x,z,.30))continue;
   const g=new THREE.Group();g.position.set(x,base,z);
   g.name='STAGE8_LAWN_SIDE_LIGHT_BOLLARD';
   lighting.add(g);
@@ -329,8 +347,10 @@ export function createStage8ExteriorLandscape({
    straightDrivewayToCourtPreserved:site.summary.straightDrivewayToParking,
    seamlessDrivewayEdgePreserved:site.summary.driveCourtRightEdgeOffsetMetres===0,
    originalMarkedParkingBays:site.summary.parkingBays,
-   pavedPercentage:site.summary.totalPavingOutdoorCoverage,
-   lawnPercentage:site.summary.lawnOutdoorCoverageApprox,
+   pavedPercentage:+(baseline.paving+extraPaving).toFixed(1),
+   lawnPercentage:+(baseline.lawn-extraPaving).toFixed(1),
+   pedestrianPathExtensions:pedestrianPaths.map(p=>({...p})),
+   pedestrianPathAreaMetres2:+pathwayArea.toFixed(2),
    preservedPalms:site.summary.palmTreesPreserved,
    builtNewBoundaryWalls:0,movedOriginalGate:false,addedParkingShadeCanopy:Boolean(canopy),...canopy,linearGrateMetres:run,
    addedSurfaceDrainagePipework:false,engineeredSiteFalls:false,
@@ -350,3 +370,4 @@ export function createStage8ExteriorLandscape({
  update();
  return {root,grounds,gardens,lighting,obstacles,update,status,dispose};
 }
+
